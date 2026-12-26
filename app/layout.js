@@ -2,6 +2,7 @@ import './globals.css'
 import { SITE } from '@/lib/site'
 import Navbar from '@/components/Navbar'
 import Footer from '@/components/Footer'
+import { Analytics } from '@vercel/analytics/next'
 
 const SITE_TITLE = `${SITE.ceo} | ${SITE.company} 대표 · AI 미래기술 강의 · 양성길의 세계여행`
 const SITE_DESC = `${SITE.company}(인사이트컨설팅·Insight Consulting) 대표 ${SITE.ceo}(Simon Yang). 2005년부터 인공지능·블록체인·4차산업혁명·디지털전환·바이브코딩 강의와 컨설팅, 2004년부터 누적 3천만 방문 블로그 '양성길의 세계여행', 미래기술 아카이브 '${SITE.brand}'.`
@@ -59,6 +60,7 @@ export default function RootLayout({ children }) {
         <Navbar />
         <main>{children}</main>
         <Footer />
+        <Analytics />
       </body>
     </html>
   )
