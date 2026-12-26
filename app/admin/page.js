@@ -109,7 +109,8 @@ function tabBtn(active) {
 // 등록 위치별 설정. 미래살롱은 posts, 세계여행은 travel_posts 컬렉션에 저장됩니다.
 const TYPES = {
   salon: { label: '미래살롱', collection: 'posts', folder: 'post-thumbnails' },
-  travel: { label: '양성길의세계여행', collection: TRAVEL_COLLECTION, folder: 'travel-thumbnails' },
+  travel: { label: '양성길의세계여행', collection: TRAVEL_COLLECTION, folder: 'travel-thumbnails' }, interview: { label: '인터뷰', collection: 'interview_posts', folder: 'travel-thumbnails' },
+  
 }
 
 const EMPTY_FORM = {
