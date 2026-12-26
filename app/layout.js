@@ -16,9 +16,9 @@ export const metadata = {
   openGraph: {
     type: 'website', locale: 'ko_KR', siteName: `${SITE.company} ${SITE.ceo}`,
     title: SITE_TITLE, description: SITE_DESC, url: SITE.domain,
-    images: [{ url: '/profile-round.png', alt: `${SITE.company} 대표 ${SITE.ceo}` }],
+    images: [{ url: '/og-image.png', width: 1200, height: 630, alt: `${SITE.company} 미래기술 강의 · 컨설팅` }],
   },
-  twitter: { card: 'summary', title: SITE_TITLE, description: SITE_DESC, images: ['/profile-round.png'] },
+  twitter: { card: 'summary_large_image', title: SITE_TITLE, description: SITE_DESC, images: ['/og-image.png'] },
   robots: { index: true, follow: true },
   // 네이버 서치어드바이저·구글 서치콘솔 소유확인 코드는 Vercel 환경변수로 넣습니다.
   verification: {
