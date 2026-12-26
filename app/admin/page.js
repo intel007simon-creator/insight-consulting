@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { getDb, getAuthClient, getStorageClient } from '@/lib/firebase'
 import { ALL_CATEGORIES } from '@/lib/categories'
 import { getAllTravelPostsForAdmin, TRAVEL_COLLECTION } from '@/lib/travel'
+import { getAllLibraryPostsForAdmin, LIBRARY_COLLECTION } from '@/lib/library'
 import { proxiedImageUrl } from '@/lib/imageProxy'
 
 function todayStr() {
@@ -106,11 +107,11 @@ function tabBtn(active) {
 
 /* ========================= 글 등록 (미래살롱 / 세계여행 통합) ========================= */
 
-// 등록 위치별 설정. 미래살롱은 posts, 세계여행은 travel_posts 컬렉션에 저장됩니다.
+// 등록 위치별 설정. 미래살롱은 posts, 세계여행은 travel_posts, 자료실은 library_posts 컬렉션에 저장됩니다.
 const TYPES = {
   salon: { label: '미래살롱', collection: 'posts', folder: 'post-thumbnails' },
   travel: { label: '양성길의세계여행', collection: TRAVEL_COLLECTION, folder: 'travel-thumbnails' }, interview: { label: '인터뷰', collection: 'interview_posts', folder: 'travel-thumbnails' },
-  
+  library: { label: '자료실', collection: LIBRARY_COLLECTION, folder: 'post-thumbnails' },
 }
 
 const EMPTY_FORM = {
@@ -131,11 +132,12 @@ function ContentAdmin() {
   const [editingId, setEditingId] = useState(null)
   const [salonPosts, setSalonPosts] = useState([])
   const [travelPosts, setTravelPosts] = useState([])
+  const [libraryPosts, setLibraryPosts] = useState([])
   const [msg, setMsg] = useState('')
   const [busy, setBusy] = useState(false)
   const [fetching, setFetching] = useState(false)
 
-  useEffect(() => { loadSalon(); loadTravel() }, [])
+  useEffect(() => { loadSalon(); loadTravel(); loadLibrary() }, [])
 
   async function loadSalon() {
     try {
@@ -150,6 +152,10 @@ function ContentAdmin() {
   async function loadTravel() {
     try { setTravelPosts(await getAllTravelPostsForAdmin()) }
     catch (e) { setMsg('세계여행 목록 로드 오류: ' + e.message) }
+  }
+  async function loadLibrary() {
+    try { setLibraryPosts(await getAllLibraryPostsForAdmin()) }
+    catch (e) { setMsg('자료실 목록 로드 오류: ' + e.message) }
   }
 
   const on = (e) => {
@@ -199,6 +205,7 @@ function ContentAdmin() {
     const url = (form.naver_url || '').trim()
     if (!title) { setMsg('제목이 비어 있습니다. "가져오기"를 누르거나 직접 입력해 주세요.'); return }
     if (type === 'travel' && !url) { setMsg('세계여행은 네이버 블로그 글 주소가 필요합니다.'); return }
+    if (type === 'library' && !url) { setMsg('자료실은 네이버 블로그 글 주소가 필요합니다.'); return }
 
     const common = {
       naver_url: url, title,
@@ -234,7 +241,7 @@ function ContentAdmin() {
         setMsg(`✓ ${cfg.label}에 등록했습니다.`)
       }
       reset()
-      await (type === 'salon' ? loadSalon() : loadTravel())
+      await (type === 'salon' ? loadSalon() : type === 'library' ? loadLibrary() : loadTravel())
     } catch (e) { setMsg('저장 오류: ' + e.message) }
     setBusy(false)
   }
@@ -246,13 +253,13 @@ function ContentAdmin() {
       const { doc, deleteDoc } = await import('firebase/firestore')
       await deleteDoc(doc(db, TYPES[t].collection, p.id))
       if (editingId === p.id) reset()
-      await (t === 'salon' ? loadSalon() : loadTravel())
+      await (t === 'salon' ? loadSalon() : t === 'library' ? loadLibrary() : loadTravel())
       setMsg('✓ 삭제했습니다.')
     } catch (e) { setMsg('삭제 오류: ' + e.message) }
   }
 
   const isSalon = type === 'salon'
-  const list = listTab === 'salon' ? salonPosts : travelPosts
+  const list = listTab === 'salon' ? salonPosts : listTab === 'library' ? libraryPosts : travelPosts
 
   return (
     <>
@@ -338,7 +345,7 @@ function ContentAdmin() {
                 <label style={ck}><input type="checkbox" name="is_pinned" checked={!!form.is_pinned} onChange={on} /> 추천(상단고정)</label>
               </>
             ) : (
-              <label style={ck}><input type="checkbox" name="is_featured" checked={!!form.is_featured} onChange={on} /> 대표 여행기</label>
+              <label style={ck}><input type="checkbox" name="is_featured" checked={!!form.is_featured} onChange={on} /> {type === 'library' ? '추천 글 (맨 앞에 표시)' : '대표 여행기'}</label>
             )}
           </div>
           <div className="field"><label>상태</label>
@@ -358,6 +365,7 @@ function ContentAdmin() {
           <div style={{ display: 'flex', gap: 8, marginBottom: 14, borderBottom: '1px solid var(--line)' }}>
             <button type="button" onClick={() => setListTab('salon')} style={tabBtn(listTab === 'salon')}>미래살롱 ({salonPosts.length})</button>
             <button type="button" onClick={() => setListTab('travel')} style={tabBtn(listTab === 'travel')}>세계여행 ({travelPosts.length})</button>
+            <button type="button" onClick={() => setListTab('library')} style={tabBtn(listTab === 'library')}>자료실 ({libraryPosts.length})</button>
           </div>
           {list.length === 0 && <p style={{ color: 'var(--muted)' }}>아직 등록된 글이 없습니다.</p>}
           <div style={{ display: 'grid', gap: 10 }}>
@@ -370,6 +378,7 @@ function ContentAdmin() {
                   <div className="postcard__meta" style={{ marginBottom: 4 }}>
                     {listTab === 'salon' && p.is_pinned && <span className="chip chip--pin">추천</span>}
                     {listTab === 'travel' && p.is_featured && <span className="chip chip--pin">대표</span>}
+                    {listTab === 'library' && p.is_featured && <span className="chip chip--pin">추천</span>}
                     {listTab === 'salon' && <span className="chip">{p.category}</span>}
                     <span>{p.published_at}</span>
                     {p.status !== 'published' && <span style={{ color: '#c0392b' }}>· {p.status}</span>}
