@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { SITE } from '@/lib/site'
+import VisitorCounter from '@/components/VisitorCounter'
 
 export default function Footer() {
   return (
@@ -29,7 +30,7 @@ export default function Footer() {
               <li><Link href="/futuresalon">Future Salon</Link></li>
               <li><Link href="/search">검색</Link></li>
               <li><Link href="/library">자료실</Link></li>
-              <li><Link href="/members">회원</Link></li>
+              <li><Link href="/interview">인터뷰</Link></li>
             </ul>
           </div>
           <div>
@@ -47,6 +48,7 @@ export default function Footer() {
           <span>© {new Date().getFullYear()} {SITE.company} (Insight Consulting). All Rights Reserved.</span>
           <span>대표 {SITE.ceo} / Simon Yang · {SITE.phone}</span>
         </div>
+        <VisitorCounter />
       </div>
     </footer>
   )
