@@ -15,7 +15,7 @@ export default async function Interview() {
     <>
       <section className="pagehero">
         <div className="container">
-          <span className="eyebrow" style={{ color: '#a9c2f5' }}>Interview</span>
+          <span className="eyebrow" style={{ color: '#a9c2f5' }}>Interview · Since 2004</span>
           <h1>인터뷰</h1>
           <p>주변인 인터뷰와 아프리카를 다녀온 선교사님들의 이야기를 소개합니다. 카드를 클릭하면 네이버 블로그의 인터뷰 글로 이동합니다.</p>
           <div style={{ marginTop: 26 }}>
