@@ -3,19 +3,22 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { getDb, getAuthClient, getStorageClient } from '@/lib/firebase'
 import { ALL_CATEGORIES } from '@/lib/categories'
+import { proxiedImageUrl } from '@/lib/imageProxy'
 import { getAllTravelPostsForAdmin, TRAVEL_COLLECTION } from '@/lib/travel'
 import { getAllLibraryPostsForAdmin, LIBRARY_COLLECTION } from '@/lib/library'
 import { checkPdf, formatFileSize, isUploadedFile, PDF_FOLDER, PDF_MAX_MB, safePdfName } from '@/lib/libraryFile'
 
+// 홈페이지의 미래살롱(lib/data.js)이 읽는 컬렉션
+const SALON_COLLECTION = 'posts'
 const TYPES = [
   { id: 'travel', label: '양성길의세계여행', collection: TRAVEL_COLLECTION },
-  { id: 'salon', label: '미래살롱', collection: 'salon_posts' },
+  { id: 'salon', label: '미래살롱', collection: SALON_COLLECTION },
   { id: 'interview', label: '인터뷰', collection: 'interview_posts' },
   { id: 'library', label: '자료실', collection: LIBRARY_COLLECTION },
 ]
 const EMPTY_FORM = {
-  title: '', body: '', naver_url: '', summary: '', category: '', thumbnail: '',
-  published_at: '', display_order: 999, is_featured: false, status: 'published',
+  title: '', body: '', content: '', naver_url: '', summary: '', category: '', thumbnail: '',
+  published_at: '', display_order: 100, is_featured: false, status: 'published',
   file_url: '', file_name: '', file_size: 0,
 }
 const LIBRARY_FILE_API = '/api/admin/library-file'
@@ -63,9 +66,14 @@ function todayStr() {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
 }
 
+// 미래살롱 글 주소(/futuresalon/분류/슬러그)에 쓰는 이름
+function slugify(s) {
+  return s.trim().toLowerCase().replace(/[^a-z0-9가-힣\s-]/g, '').replace(/\s+/g, '-').replace(/-+/g, '-').slice(0, 80)
+}
+
 async function loadSalon() {
   const { collection, getDocs } = await import('firebase/firestore')
-  const snap = await getDocs(collection(getDb(), 'salon_posts'))
+  const snap = await getDocs(collection(getDb(), SALON_COLLECTION))
   return snap.docs.map((d) => ({ id: d.id, ...d.data() }))
     .sort((a, b) => String(b.published_at || '').localeCompare(String(a.published_at || '')))
 }
@@ -152,7 +160,7 @@ export default function AdminPage() {
     if (!form.naver_url.trim()) { setMsg('먼저 네이버 블로그 글 주소를 입력해 주세요.'); return }
     setFetching(true); setMsg('')
     try {
-      const res = await fetch('/api/naver-meta?url=' + encodeURIComponent(form.naver_url.trim()))
+      const res = await fetch('/api/link-preview?url=' + encodeURIComponent(form.naver_url.trim()))
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || '가져오지 못했습니다.')
       setForm((f) => ({
@@ -160,9 +168,8 @@ export default function AdminPage() {
         title: data.title || f.title,
         summary: data.summary || f.summary,
         thumbnail: data.thumbnail || f.thumbnail,
-        published_at: data.published_at || f.published_at,
       }))
-      setMsg('네이버 블로그에서 제목·요약·이미지·날짜를 가져왔습니다. 확인 후 등록해 주세요.')
+      setMsg('네이버 블로그에서 제목·요약·대표 이미지를 가져왔습니다. 확인 후 등록해 주세요.')
     } catch (err) { setMsg('가져오기 실패: ' + err.message + ' 직접 입력해 주세요.') }
     setFetching(false)
   }
@@ -220,13 +227,14 @@ export default function AdminPage() {
         category: form.category,
         thumbnail: form.thumbnail.trim(),
         published_at: form.published_at || todayStr(),
-        display_order: Number(form.display_order) || 999,
+        display_order: Number(form.display_order) || 100,
         is_featured: !!form.is_featured,
         status: form.status,
-        updated_at: serverTimestamp(),
+        updated_at: todayStr(),
       }
       const data = type === 'salon'
-        ? { ...common, youtube_url: '' }
+        // 링크로 등록한 글은 본문을 비워도 됩니다. 이때는 요약을 본문으로 씁니다.
+        ? { ...common, slug: form.slug || slugify(form.title) || `post-${Date.now()}`, content: form.content.trim() || common.summary }
         : type === 'library'
           ? { ...common, body: form.body.trim(), ...file }
           : common
@@ -238,7 +246,8 @@ export default function AdminPage() {
         }
         setMsg('수정했습니다.')
       } else {
-        await addDoc(collection(getDb(), target.collection), { ...data, created_at: serverTimestamp() })
+        const extra = type === 'salon' ? { tags: [], is_home: true, is_pinned: false, views: 0, author: '양성길' } : {}
+        await addDoc(collection(getDb(), target.collection), { ...data, ...extra, created_at: serverTimestamp() })
         setMsg(target.label + '에 등록했습니다.')
       }
       uploadedUrl = ''
@@ -308,7 +317,7 @@ export default function AdminPage() {
         <p className="lead" style={{ margin: '14px 0 26px' }}>
           {isLibrary
             ? '자료실 글을 제목과 본문으로 직접 써서 게시합니다. PDF는 컴퓨터에서 골라 바로 올릴 수 있습니다.'
-            : '네이버 블로그 글 주소를 붙여넣고 ‘네이버에서 가져오기’를 누르면 제목·요약·대표 이미지·날짜가 자동으로 채워집니다. 미래살롱은 유튜브 링크 없이도 등록할 수 있습니다.'}
+            : '네이버 블로그 글 주소를 붙여넣고 ‘네이버에서 가져오기’를 누르면 제목·요약·대표 이미지가 자동으로 채워집니다. 미래살롱은 분류를 꼭 골라 주세요.'}
         </p>
 
         <div className="tabs" role="tablist" aria-label="글 종류">
@@ -331,6 +340,9 @@ export default function AdminPage() {
           {isLibrary ? (
             <label>본문<textarea name="body" value={form.body} onChange={onChange} rows={12} placeholder="자료실에 게시할 본문을 입력하세요. 줄바꿈은 그대로 표시됩니다." /></label>
           ) : null}
+          {isSalon ? (
+            <label>본문 (선택)<textarea name="content" value={form.content} onChange={onChange} rows={6} placeholder="비워 두면 요약을 본문으로 씁니다. 문단은 빈 줄로 구분됩니다." /></label>
+          ) : null}
           <label>요약<textarea name="summary" value={form.summary} onChange={onChange} rows={3} placeholder={isLibrary ? '비워 두면 본문 앞부분이 목록에 표시됩니다.' : ''} /></label>
           {isLibrary ? (
             <>
@@ -349,8 +361,8 @@ export default function AdminPage() {
               ) : null}
             </>
           ) : null}
-          <label>분류
-            <select name="category" value={form.category} onChange={onChange}>
+          <label>분류{isSalon ? '' : ' (선택)'}
+            <select name="category" value={form.category} onChange={onChange} required={isSalon}>
               <option value="">선택 안 함</option>
               {ALL_CATEGORIES.map((c) => <option key={c.slug} value={c.slug}>{c.ko} ({c.name})</option>)}
             </select>
@@ -360,7 +372,7 @@ export default function AdminPage() {
           {uploading ? <p>이미지 올리는 중…</p> : null}
           {form.thumbnail ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={form.thumbnail} alt="대표 이미지 미리보기" style={{ maxWidth: 320, width: '100%', borderRadius: 12 }} />
+            <img src={proxiedImageUrl(form.thumbnail)} alt="대표 이미지 미리보기" style={{ maxWidth: 320, width: '100%', borderRadius: 12 }} />
           ) : null}
           <div className="form-row">
             <label>게시일<input type="date" name="published_at" value={form.published_at} onChange={onChange} /></label>
