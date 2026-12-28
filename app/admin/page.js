@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { ADMIN_UID } from '@/lib/adminUid'
+import StorageUsage from '@/components/StorageUsage'
 import { getDb, getAuthClient, getStorageClient } from '@/lib/firebase'
 import { ALL_CATEGORIES } from '@/lib/categories'
 import { proxiedImageUrl } from '@/lib/imageProxy'
@@ -34,6 +35,13 @@ const LIBRARY_FILE_API = '/api/admin/library-file'
 async function adminHeaders() {
   const token = await getAuthClient().currentUser.getIdToken()
   return { Authorization: `Bearer ${token}` }
+}
+
+async function loadStorageUsage() {
+  const res = await fetch(LIBRARY_FILE_API, { headers: await adminHeaders() })
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) throw new Error(data.error || '저장소 사용량을 읽지 못했습니다.')
+  return data
 }
 
 async function uploadPdf(file, onProgress) {
@@ -339,6 +347,8 @@ export default function AdminPage() {
               className={type === t.id ? 'tab is-active' : 'tab'} onClick={() => chooseType(t.id)}>{t.label}</button>
           ))}
         </div>
+
+        {isLibrary ? <StorageUsage load={loadStorageUsage} refresh={libraryPosts} /> : null}
 
         <form onSubmit={save} className="form" style={{ marginTop: 22 }}>
           <label>{isLibrary ? '외부 링크 (선택)' : '네이버 블로그 글 주소' + (isSalon ? ' (선택)' : '')}
