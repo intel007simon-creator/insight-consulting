@@ -35,7 +35,7 @@ export default async function Interview() {
             <div className="grid grid--3">
               {posts.map((p) => (
                 <ShareableCard key={p.id} path={`/interview/${p.id}`} title={p.title}>
-                  <TravelCard post={p} />
+                  <TravelCard type="interview" post={p} />
                 </ShareableCard>
               ))}
             </div>

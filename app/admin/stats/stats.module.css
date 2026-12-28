@@ -1,0 +1,30 @@
+.head { display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 18px; }
+.head h1 { font-size: 1.9rem; }
+.head h2 { font-size: 1.25rem; }
+.switch { display: flex; gap: 4px; padding: 4px; border-radius: 10px; background: var(--soft); border: 1px solid var(--line); }
+.switch button { padding: 8px 14px; border: 0; border-radius: 7px; background: none; color: var(--muted); font: inherit; font-size: .92rem; font-weight: 600; cursor: pointer; }
+.switch button[aria-pressed=true] { background: #fff; color: var(--ink); box-shadow: var(--shadow-sm); }
+.card { padding: 22px; border: 1px solid var(--line); border-radius: var(--radius); background: #fff; }
+.tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin: 0 0 26px; }
+.tiles dt { font-size: .88rem; color: var(--muted); }
+.tiles dd { margin: 2px 0 0; font-size: 1.8rem; font-weight: 700; line-height: 1.25; color: var(--ink); }
+.stale { opacity: .5; }
+.note { margin: 12px 0; font-size: .9rem; color: var(--muted); }
+.error { margin: 12px 0; color: #c0392b; }
+.details { margin-top: 14px; }
+.details summary { cursor: pointer; font-size: .92rem; font-weight: 600; color: var(--blue-700); }
+.scroll { overflow-x: auto; }
+.table { width: 100%; border-collapse: collapse; font-size: .95rem; }
+.table th, .table td { padding: 11px 10px; border-bottom: 1px solid var(--line); text-align: right; font-variant-numeric: tabular-nums; }
+.table th { white-space: nowrap; font-size: .85rem; font-weight: 600; color: var(--muted); }
+.table th:first-child, .table td:first-child { text-align: left; }
+.table td button { display: block; padding: 0; border: 0; background: none; font: inherit; font-weight: 600; text-align: left; color: var(--ink); cursor: pointer; }
+.table td button:hover { color: var(--blue-700); text-decoration: underline; }
+.table small { color: var(--muted); }
+.picked { background: var(--blue-50); }
+.select { padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; font: inherit; font-size: .92rem; }
+@media (max-width: 640px) {
+  .card { padding: 16px; }
+  .tiles { grid-template-columns: 1fr 1fr; }
+  .table th, .table td { padding: 10px 6px; }
+}

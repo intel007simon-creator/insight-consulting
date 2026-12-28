@@ -1,8 +1,9 @@
 import { proxiedImageUrl } from '@/lib/imageProxy'
+import PostLink from './PostLink'
 
-export default function TravelCard({ post, placeholder = '양성길의 세계여행', featuredLabel = '대표 여행기' }) {
+export default function TravelCard({ post, type = 'travel', placeholder = '양성길의 세계여행', featuredLabel = '대표 여행기' }) {
   return (
-    <a href={post.naver_url} target="_blank" rel="noreferrer" className="postcard travelcard">
+    <PostLink type={type} id={post.id} href={post.naver_url}>
       <div className="travelcard__thumb">
         {post.thumbnail
           ? <img src={proxiedImageUrl(post.thumbnail)} alt={post.title} loading="lazy" />
@@ -14,6 +15,6 @@ export default function TravelCard({ post, placeholder = '양성길의 세계여
         {post.summary && <p>{post.summary}</p>}
         <span className="travelcard__link">네이버 블로그에서 보기 ↗</span>
       </div>
-    </a>
+    </PostLink>
   )
 }

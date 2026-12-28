@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { getCategory } from '@/lib/categories'
 import { proxiedImageUrl } from '@/lib/imageProxy'
+import PostLink from './PostLink'
 import ShareableCard from './ShareableCard'
 
 // 세계여행 카드(TravelCard)와 같은 형태: 상단에 대표 이미지 1장, 아래에 글 정보.
@@ -42,7 +43,7 @@ function CardLink({ post }) {
   )
 
   if (post.naver_url) {
-    return <a href={post.naver_url} target="_blank" rel="noreferrer" className="postcard travelcard">{body}</a>
+    return <PostLink type="salon" id={post.id} href={post.naver_url}>{body}</PostLink>
   }
   return <Link href={`/futuresalon/${post.category}/${post.slug}`} className="postcard travelcard">{body}</Link>
 }
