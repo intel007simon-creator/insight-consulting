@@ -1,15 +1,26 @@
+import { cache } from 'react'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { getLibraryPost } from '@/lib/library'
 import { formatFileSize, isUploadedFile } from '@/lib/libraryFile'
+import { shareMetadata } from '@/lib/shareMeta'
+import CopyLinkButton from '@/components/CopyLinkButton'
 
 export const revalidate = 0
 export const dynamic = 'force-dynamic'
-export const metadata = { title: '자료실' }
+
+const loadPost = cache(getLibraryPost)
+
+export async function generateMetadata({ params }) {
+  const { id } = await params
+  const post = await loadPost(id)
+  if (!post) return { title: '글을 찾을 수 없습니다' }
+  return shareMetadata(post, `/library/${post.id}`)
+}
 
 export default async function LibraryPostPage({ params }) {
   const { id } = await params
-  const post = await getLibraryPost(id)
+  const post = await loadPost(id)
   if (!post) notFound()
   const fileUrl = post.file_url || ''
   const uploaded = isUploadedFile(fileUrl)
@@ -51,6 +62,7 @@ export default async function LibraryPostPage({ params }) {
             {post.naver_url ? (
               <a href={post.naver_url} target="_blank" rel="noreferrer" className="btn btn--outline">외부 링크 열기</a>
             ) : null}
+            <CopyLinkButton path={`/library/${post.id}`} />
             <Link href="/library" className="btn btn--outline">자료실 목록으로</Link>
           </div>
         </div>
