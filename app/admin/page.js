@@ -5,7 +5,7 @@ import { getDb, getAuthClient, getStorageClient } from '@/lib/firebase'
 import { ALL_CATEGORIES } from '@/lib/categories'
 import { getAllTravelPostsForAdmin, TRAVEL_COLLECTION } from '@/lib/travel'
 import { getAllLibraryPostsForAdmin, LIBRARY_COLLECTION } from '@/lib/library'
-import { proxiedImageUrl } from '@/lib/imageProxy'
+import { proxiedImageUrl } from '@/lib/imageUrl'
 
 function todayStr() {
   const d = new Date()
@@ -14,459 +14,282 @@ function todayStr() {
 }
 function slugify(s) {
   return (s || '').toString().trim().toLowerCase()
-    .replace(/[^a-z0-9가-힣\s-]/g, '').replace(/\s+/g, '-').replace(/-+/g, '-').slice(0, 80)
+    .replace(/[^a-z0-9가-힣\s-]/g, '').replace(/\s+/g, '-').slice(0, 80)
 }
 
-const selStyle = { width: '100%', padding: '12px 14px', border: '1px solid var(--line)', borderRadius: 10, font: 'inherit', background: 'var(--soft)' }
-const ck = { display: 'flex', alignItems: 'center', gap: 6, fontSize: '.92rem', color: '#33415a' }
-const btnSm = { padding: '7px 14px', fontSize: '.85rem' }
+const selStyle = { width: '100%', padding: '12px 14px', border: '1px solid #d9dee6', borderRadius: 10, fontSize: 15, background: '#fff' }
+const ck = { display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, color: '#445', cursor: 'pointer' }
+const btnSm = { padding: '7px 14px', fontSize: 13, borderRadius: 999, border: '1px solid #d9dee6', background: '#fff', cursor: 'pointer' }
 
 export default function Admin() {
   const [ready, setReady] = useState(false)
   const [user, setUser] = useState(null)
-  const [username, setUsername] = useState('')
+  const [email, setEmail] = useState('')
   const [pw, setPw] = useState('')
-  const [err, setErr] = useState('')
+  const [msg, setMsg] = useState('')
   const [busy, setBusy] = useState(false)
+  const [type, setType] = useState('travel')
+  const [listTab, setListTab] = useState('travel')
+  const [travelItems, setTravelItems] = useState([])
+  const [libraryItems, setLibraryItems] = useState([])
+  const [editingId, setEditingId] = useState(null)
+  const EMPTY = { title: '', body: '', naver_url: '', summary: '', category: '', thumbnail: '', published_at: todayStr(), display_order: 999, is_featured: false, status: 'published', file_url: '', file_name: '' }
+  const [form, setForm] = useState(EMPTY)
+  const set = (k, v) => setForm((f) => ({ ...f, [k]: v }))
+
+  const TYPES = {
+    travel: { collection: TRAVEL_COLLECTION, label: '양성길의세계여행', desc: '세계여행 글을 등록하면 여행 페이지에 카드로 표시되고, 클릭하면 네이버 블로그 원문으로 이동합니다.', hint: '네이버 블로그 글 주소를 붙여넣으세요.' },
+    salon: { collection: 'salon_posts', label: '미래살롱', desc: '미래살롱 글을 등록하면 미래살롱 페이지에 카드로 표시되고, 클릭하면 네이버 블로그 원문으로 이동합니다.', hint: '네이버 블로그 글 주소를 붙여넣으세요.' },
+    interview: { collection: 'interview_posts', label: '인터뷰', desc: '인터뷰 글을 등록하면 인터뷰 페이지에 카드로 표시되고, 클릭하면 네이버 블로그 원문으로 이동합니다.', hint: '네이버 블로그 글 주소를 붙여넣으세요.' },
+    library: { collection: LIBRARY_COLLECTION, label: '자료실', desc: '자료실 글을 제목과 본문으로 직접 써서 게시합니다. 강의 PDF·명함 등 첨부 파일 링크도 넣을 수 있습니다.', hint: '외부 링크가 있을 때만 입력하세요. (선택)' },
+  }
+
+  async function reloadTravel() { try { setTravelItems(await getAllTravelPostsForAdmin()) } catch (e) { setMsg('여행 목록 불러오기 실패: ' + e.message) } }
+  async function reloadLibrary() { try { setLibraryItems(await getAllLibraryPostsForAdmin()) } catch (e) { setMsg('자료실 목록 불러오기 실패: ' + e.message) } }
 
   useEffect(() => {
-    const auth = getAuthClient()
-    if (!auth) { setReady(true); return }
-    let unsub
+    let unsub = null
     ;(async () => {
-      const { onAuthStateChanged } = await import('firebase/auth')
-      unsub = onAuthStateChanged(auth, (u) => { setUser(u); setReady(true) })
+      try {
+        const { onAuthStateChanged } = await import('firebase/auth')
+        unsub = onAuthStateChanged(getAuthClient(), (u) => {
+          setUser(u); setReady(true)
+          if (u) { reloadTravel(); reloadLibrary() }
+        })
+      } catch (e) { setMsg('Firebase 초기화 오류: ' + e.message); setReady(true) }
     })()
-    return () => unsub && unsub()
+    return () => { if (unsub) unsub() }
   }, [])
 
   async function login(e) {
-    e.preventDefault(); setErr(''); setBusy(true)
+    e.preventDefault(); setBusy(true); setMsg('')
     try {
-      const res = await fetch('/api/admin/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username, password: pw }),
-      })
-      const data = await res.json()
-      if (!res.ok) throw new Error(data.error || '로그인 실패')
-      const auth = getAuthClient()
-      const { signInWithCustomToken } = await import('firebase/auth')
-      await signInWithCustomToken(auth, data.token)
-    } catch (e) {
-      setErr(e.message || '로그인 실패')
-    } finally {
-      setBusy(false)
-    }
+      const { signInWithEmailAndPassword } = await import('firebase/auth')
+      await signInWithEmailAndPassword(getAuthClient(), email.trim(), pw)
+    } catch (err) { setMsg('로그인 실패: ' + (err.code || err.message)) }
+    setBusy(false)
   }
-  async function logout() {
-    const auth = getAuthClient()
-    const { signOut } = await import('firebase/auth')
-    await signOut(auth); setUser(null)
+  async function logout() { const { signOut } = await import('firebase/auth'); await signOut(getAuthClient()) }
+
+  async function save(e) {
+    e.preventDefault(); setBusy(true); setMsg('')
+    try {
+      if (!form.title.trim()) throw new Error('제목을 입력해 주세요.')
+      if (type === 'library') {
+        if (!form.body.trim() && !form.naver_url.trim()) throw new Error('본문을 입력해 주세요.')
+      } else if (!form.naver_url.trim()) throw new Error('네이버 블로그 글 주소를 입력해 주세요.')
+      const cfg = TYPES[type]
+      const { collection, addDoc, doc, setDoc, serverTimestamp } = await import('firebase/firestore')
+      const payload = {
+        title: form.title.trim(),
+        naver_url: form.naver_url.trim(),
+        summary: form.summary.trim() || (type === 'library' ? form.body.trim().replace(/\s+/g, ' ').slice(0, 140) : ''),
+        category: form.category || '',
+        thumbnail: form.thumbnail.trim(),
+        published_at: form.published_at || todayStr(),
+        display_order: Number(form.display_order) || 999,
+        is_featured: !!form.is_featured,
+        status: form.status || 'published',
+        slug: slugify(form.title),
+        updated_at: serverTimestamp(),
+        ...(type === 'library' ? { body: form.body.trim(), file_url: form.file_url.trim(), file_name: form.file_name.trim() } : {}),
+      }
+      if (editingId) {
+        await setDoc(doc(getDb(), cfg.collection, editingId), payload, { merge: true })
+        setMsg('수정했습니다.')
+      } else {
+        await addDoc(collection(getDb(), cfg.collection), { ...payload, created_at: serverTimestamp() })
+        setMsg(cfg.label + '에 등록했습니다.')
+      }
+      setForm({ ...EMPTY, published_at: todayStr() }); setEditingId(null)
+      if (type === 'library') await reloadLibrary(); else await reloadTravel()
+    } catch (err) { setMsg('저장 실패: ' + (err.code || err.message)) }
+    setBusy(false)
+  }
+
+  async function remove(col, id) {
+    if (!confirm('이 글을 삭제할까요?')) return
+    try {
+      const { doc, deleteDoc } = await import('firebase/firestore')
+      await deleteDoc(doc(getDb(), col, id))
+      setMsg('삭제했습니다.')
+      if (col === LIBRARY_COLLECTION) await reloadLibrary(); else await reloadTravel()
+    } catch (err) { setMsg('삭제 실패: ' + (err.code || err.message)) }
   }
 
   if (!ready) return <section className="section"><div className="container"><p>불러오는 중…</p></div></section>
 
   if (!user) {
     return (
-      <section className="section"><div className="container" style={{ maxWidth: 420 }}>
-        <span className="eyebrow">Admin</span>
-        <h1 className="section-title" style={{ marginBottom: 18 }}>관리자 로그인</h1>
-        <form className="form" onSubmit={login}>
-          <div className="field"><label htmlFor="e">아이디</label><input id="e" type="text" autoComplete="username" value={username} onChange={(ev) => setUsername(ev.target.value)} required /></div>
-          <div className="field"><label htmlFor="p">비밀번호</label><input id="p" type="password" autoComplete="current-password" value={pw} onChange={(ev) => setPw(ev.target.value)} required /></div>
-          {err && <p style={{ color: '#c0392b', marginBottom: 12 }}>{err}</p>}
-          <button className="btn btn--primary" style={{ width: '100%', justifyContent: 'center' }} disabled={busy}>{busy ? '확인 중…' : '로그인'}</button>
+      <section className="section"><div className="container" style={{ maxWidth: 440 }}>
+        <span className="eyebrow">Admin</span><h1 style={{ margin: '10px 0 8px' }}>관리자 로그인</h1>
+        <p className="lead" style={{ marginBottom: 26 }}>등록된 관리자 계정으로 로그인해 주세요.</p>
+        <form onSubmit={login} style={{ display: 'grid', gap: 14 }}>
+          <label className="field"><span>이메일</span><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required /></label>
+          <label className="field"><span>비밀번호</span><input type="password" value={pw} onChange={(e) => setPw(e.target.value)} required /></label>
+          {msg ? <p style={{ color: '#c0392b', fontSize: 14 }}>{msg}</p> : null}
+          <button className="btn btn--primary" disabled={busy}>{busy ? '로그인 중…' : '로그인'}</button>
         </form>
       </div></section>
     )
   }
 
+  const cfg = TYPES[type]
+  const listItems = listTab === 'library' ? libraryItems : travelItems
+  const listCol = listTab === 'library' ? LIBRARY_COLLECTION : TRAVEL_COLLECTION
+
   return (
-    <section className="section"><div className="container">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20, flexWrap: 'wrap', gap: 10 }}>
-        <div><span className="eyebrow">Admin</span><h1 className="section-title">콘텐츠 관리</h1></div>
-        <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-          <span style={{ color: 'var(--muted)', fontSize: '.9rem' }}>관리자</span>
-          <button className="btn btn--outline" onClick={logout}>로그아웃</button>
+    <section className="section"><div className="container" style={{ maxWidth: 860 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
+        <div><span className="eyebrow">Admin</span><h1 style={{ margin: '8px 0 0' }}>글 등록</h1></div>
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+          <span style={{ fontSize: 13, color: '#778' }}>{user.email}</span>
+          <button onClick={logout} style={btnSm}>로그아웃</button>
         </div>
       </div>
 
-      <ContentAdmin />
+      <div style={{ display: 'flex', gap: 8, margin: '26px 0 6px', flexWrap: 'wrap' }}>
+        {Object.entries(TYPES).map(([k, v]) => (
+          <button key={k} type="button" onClick={() => { setType(k); setEditingId(null); setForm({ ...EMPTY, published_at: todayStr() }) }}
+            style={{ ...btnSm, padding: '10px 18px', fontSize: 14, fontWeight: 600, ...(type === k ? { background: '#0d2a6b', color: '#fff', borderColor: '#0d2a6b' } : {}) }}>{v.label}</button>
+        ))}
+      </div>
+      <p style={{ color: '#667', fontSize: 14, margin: '6px 0 20px' }}>{cfg.desc}</p>
+
+      <form onSubmit={save} style={{ display: 'grid', gap: 16, background: '#f7f9fc', border: '1px solid #e6ebf2', borderRadius: 16, padding: 24 }}>
+        <label className="field"><span>제목 *</span>
+          <input value={form.title} onChange={(e) => set('title', e.target.value)} placeholder="글 제목" required /></label>
+        {type === 'library' ? (
+          <label className="field"><span>본문 *</span>
+            <textarea value={form.body} onChange={(e) => set('body', e.target.value)} rows={12} placeholder="자료실에 게시할 본문을 입력하세요. 줄바꿈은 그대로 표시됩니다." style={{ ...selStyle, resize: 'vertical', lineHeight: 1.7 }} /></label>
+        ) : null}
+        <label className="field"><span>{type === 'library' ? '외부 링크 (선택)' : '네이버 블로그 글 주소 *'}</span>
+          <input value={form.naver_url} onChange={(e) => set('naver_url', e.target.value)} placeholder="https://blog.naver.com/..." required={type !== 'library'} />
+          <small style={{ color: '#889', fontSize: 12.5 }}>{cfg.hint}</small></label>
+        <label className="field"><span>요약 (선택)</span>
+          <textarea value={form.summary} onChange={(e) => set('summary', e.target.value)} rows={3} placeholder={type === 'library' ? '비워 두면 본문 앞부분이 목록에 표시됩니다.' : '목록 카드에 표시될 짧은 설명'} style={{ ...selStyle, resize: 'vertical' }} /></label>
+        {type === 'library' ? (
+          <>
+            <label className="field"><span>첨부 파일 링크 (선택)</span>
+              <input value={form.file_url} onChange={(e) => set('file_url', e.target.value)} placeholder="강의 PDF·이미지 파일 주소 (예: 구글 드라이브 공유 링크)" />
+              <small style={{ color: '#889', fontSize: 12.5 }}>PDF나 명함 이미지를 올린 곳의 공유 링크를 붙여넣으면 상세 페이지에 ‘첨부 파일 열기’ 버튼이 생깁니다.</small></label>
+            <label className="field"><span>첨부 파일 이름 (선택)</span>
+              <input value={form.file_name} onChange={(e) => set('file_name', e.target.value)} placeholder="예: 2026 강의자료.pdf" /></label>
+          </>
+        ) : null}
+        {type !== 'library' ? (
+          <label className="field"><span>분류</span>
+            <select value={form.category} onChange={(e) => set('category', e.target.value)} style={selStyle}>
+              <option value="">분류 없음</option>
+              {ALL_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+            </select></label>
+        ) : null}
+        <ThumbnailField value={form.thumbnail} onChange={(v) => set('thumbnail', v)} naverUrl={form.naver_url} />
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
+          <label className="field"><span>날짜</span>
+            <input type="date" value={form.published_at} onChange={(e) => set('published_at', e.target.value)} /></label>
+          <label className="field"><span>정렬 순서 (작을수록 앞)</span>
+            <input type="number" value={form.display_order} onChange={(e) => set('display_order', e.target.value)} /></label>
+        </div>
+        <div style={{ display: 'flex', gap: 22, flexWrap: 'wrap', alignItems: 'center' }}>
+          <label style={ck}><input type="checkbox" checked={form.is_featured} onChange={(e) => set('is_featured', e.target.checked)} /> 대표 글</label>
+          <label style={ck}><input type="checkbox" checked={form.status === 'draft'} onChange={(e) => set('status', e.target.checked ? 'draft' : 'published')} /> 임시저장 (공개 안 함)</label>
+        </div>
+        {msg ? <p style={{ color: msg.includes('실패') || msg.includes('입력') ? '#c0392b' : '#1a7f37', fontSize: 14, margin: 0 }}>{msg}</p> : null}
+        <div style={{ display: 'flex', gap: 10 }}>
+          <button className="btn btn--primary" disabled={busy}>{busy ? '저장 중…' : editingId ? '수정 저장' : cfg.label + '에 등록'}</button>
+          {editingId ? <button type="button" className="btn btn--ghost" onClick={() => { setEditingId(null); setForm({ ...EMPTY, published_at: todayStr() }) }}>취소</button> : null}
+        </div>
+        <p style={{ color: '#889', fontSize: 13, margin: 0 }}>
+          {type === 'library'
+            ? <>등록하면 <Link href="/library" style={{ color: '#0d2a6b', fontWeight: 600 }}>자료실</Link>에 바로 게시됩니다. 카드를 클릭하면 본문을 읽는 상세 페이지가 열립니다.</>
+            : '등록하면 해당 페이지 목록에 바로 표시됩니다. 대표 이미지를 비워 두면 네이버 블로그 대표 이미지를 자동으로 가져옵니다.'}
+        </p>
+      </form>
+
+      <h2 style={{ margin: '44px 0 14px', fontSize: 22 }}>등록된 글</h2>
+      <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
+        {[['travel', '양성길의세계여행'], ['library', '자료실']].map(([k, label]) => (
+          <button key={k} type="button" onClick={() => setListTab(k)}
+            style={{ ...btnSm, fontWeight: 600, ...(listTab === k ? { background: '#0d2a6b', color: '#fff', borderColor: '#0d2a6b' } : {}) }}>{label}</button>
+        ))}
+      </div>
+      {listItems.length === 0 ? <p style={{ color: '#889' }}>아직 등록된 글이 없습니다.</p> : (
+        <div style={{ display: 'grid', gap: 10 }}>
+          {listItems.map((p) => (
+            <div key={p.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 14, border: '1px solid #e6ebf2', borderRadius: 12, padding: '14px 18px', background: '#fff' }}>
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.title}</div>
+                <div style={{ fontSize: 12.5, color: '#889', marginTop: 3 }}>
+                  {p.published_at}{p.category ? ' · ' + p.category : ''}{p.status === 'draft' ? ' · 임시저장' : ''}{p.is_featured ? ' · 대표' : ''} · 순서 {p.display_order ?? 999}
+                </div>
+              </div>
+              <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
+                {listTab === 'library' ? (
+                  <a href={`/library/${p.id}`} target="_blank" rel="noreferrer" style={{ ...btnSm, textDecoration: 'none', color: 'inherit' }}>보기</a>
+                ) : p.naver_url ? (
+                  <a href={p.naver_url} target="_blank" rel="noreferrer" style={{ ...btnSm, textDecoration: 'none', color: 'inherit' }}>보기</a>
+                ) : null}
+                <button type="button" style={btnSm} onClick={() => { setType(listTab); setEditingId(p.id); setForm({ ...EMPTY, ...p, published_at: p.published_at || todayStr() }); window.scrollTo({ top: 0, behavior: 'smooth' }) }}>수정</button>
+                <button type="button" style={{ ...btnSm, color: '#c0392b' }} onClick={() => remove(listCol, p.id)}>삭제</button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
     </div></section>
   )
 }
 
-function tabBtn(active) {
-  return {
-    padding: '10px 18px', fontWeight: 700, fontSize: '.95rem', background: 'none', border: 'none',
-    borderBottom: active ? '2px solid var(--blue-600)' : '2px solid transparent',
-    color: active ? 'var(--blue-700)' : 'var(--muted)', cursor: 'pointer',
-  }
-}
-
-/* ========================= 글 등록 (미래살롱 / 세계여행 통합) ========================= */
-
-// 등록 위치별 설정. 미래살롱은 posts, 세계여행은 travel_posts, 자료실은 library_posts 컬렉션에 저장됩니다.
-const TYPES = {
-  salon: { label: '미래살롱', collection: 'posts', folder: 'post-thumbnails' },
-  travel: { label: '양성길의세계여행', collection: TRAVEL_COLLECTION, folder: 'travel-thumbnails' }, interview: { label: '인터뷰', collection: 'interview_posts', folder: 'travel-thumbnails' },
-  library: { label: '자료실', collection: LIBRARY_COLLECTION, folder: 'post-thumbnails' },
-}
-
-const EMPTY_FORM = {
-  // 공통
-  naver_url: '', title: '', summary: '', thumbnail: '',
-  published_at: '', display_order: 100, is_featured: false, status: 'published',
-  // 미래살롱 전용
-  category: 'ai', content: '', tags: '', slug: '', subcategory: '',
-  corner: '', forecastYear: '', archiveVerdict: '', is_home: true, is_pinned: false,
-}
-
-const msgStyle = { padding: '10px 14px', background: 'var(--blue-50)', borderRadius: 10, marginBottom: 16, color: 'var(--blue-700)' }
-
-function ContentAdmin() {
-  const [type, setType] = useState('salon') // 기본: 미래살롱
-  const [listTab, setListTab] = useState('salon')
-  const [form, setForm] = useState(EMPTY_FORM)
-  const [editingId, setEditingId] = useState(null)
-  const [salonPosts, setSalonPosts] = useState([])
-  const [travelPosts, setTravelPosts] = useState([])
-  const [libraryPosts, setLibraryPosts] = useState([])
-  const [msg, setMsg] = useState('')
-  const [busy, setBusy] = useState(false)
+function ThumbnailField({ value, onChange, naverUrl }) {
+  const [upMsg, setUpMsg] = useState('')
+  const [uploading, setUploading] = useState(false)
   const [fetching, setFetching] = useState(false)
 
-  useEffect(() => { loadSalon(); loadTravel(); loadLibrary() }, [])
-
-  async function loadSalon() {
-    try {
-      const db = getDb()
-      const { collection, getDocs } = await import('firebase/firestore')
-      const snap = await getDocs(collection(db, 'posts'))
-      const rows = snap.docs.map((d) => ({ id: d.id, ...d.data() }))
-      rows.sort((a, b) => new Date(b.published_at || 0) - new Date(a.published_at || 0))
-      setSalonPosts(rows)
-    } catch (e) { setMsg('미래살롱 목록 로드 오류: ' + e.message) }
-  }
-  async function loadTravel() {
-    try { setTravelPosts(await getAllTravelPostsForAdmin()) }
-    catch (e) { setMsg('세계여행 목록 로드 오류: ' + e.message) }
-  }
-  async function loadLibrary() {
-    try { setLibraryPosts(await getAllLibraryPostsForAdmin()) }
-    catch (e) { setMsg('자료실 목록 로드 오류: ' + e.message) }
-  }
-
-  const on = (e) => {
-    const { name, value, type: t, checked } = e.target
-    setForm((f) => ({ ...f, [name]: t === 'checkbox' ? checked : value }))
-  }
-  function chooseType(t) {
-    if (editingId) return // 수정 중에는 등록 위치를 바꾸지 않음
-    setType(t); setListTab(t)
-  }
-
-  async function fetchPreview() {
-    const url = form.naver_url.trim()
-    if (!url) { setMsg('먼저 네이버 블로그 글 주소를 입력해 주세요.'); return }
-    setFetching(true); setMsg('')
-    try {
-      const res = await fetch(`/api/link-preview?url=${encodeURIComponent(url)}`)
-      const data = await res.json()
-      if (!res.ok) throw new Error(data.error || '가져오기 실패')
-      // 이미 작성한 제목·요약은 덮어쓰지 않고, 비어 있을 때만 채웁니다.
-      setForm((f) => ({
-        ...f,
-        title: f.title || data.title || '',
-        summary: f.summary || data.summary || '',
-        thumbnail: data.thumbnail || f.thumbnail,
-      }))
-      setMsg('✓ 제목·요약·대표 이미지를 불러왔습니다. 필요하면 수정 후 등록하세요.')
-    } catch (e) {
-      setMsg('불러오기 오류: ' + e.message + ' — 아래 칸에 직접 입력해 주세요.')
-    }
-    setFetching(false)
-  }
-
-  function edit(p, t) {
-    setType(t); setListTab(t); setEditingId(p.id)
-    setForm({ ...EMPTY_FORM, ...p, tags: Array.isArray(p.tags) ? p.tags.join(', ') : (p.tags || '') })
-    setMsg(''); window.scrollTo({ top: 0, behavior: 'smooth' })
-  }
-  // 저장 직후 성공 메시지가 지워지지 않도록 메시지는 따로 관리합니다.
-  function reset() { setEditingId(null); setForm(EMPTY_FORM) }
-  function cancel() { reset(); setMsg('') }
-
-  async function save(e) {
-    e.preventDefault()
-    const cfg = TYPES[type]
-    const title = (form.title || '').trim()
-    const url = (form.naver_url || '').trim()
-    if (!title) { setMsg('제목이 비어 있습니다. "가져오기"를 누르거나 직접 입력해 주세요.'); return }
-    if (type === 'travel' && !url) { setMsg('세계여행은 네이버 블로그 글 주소가 필요합니다.'); return }
-    if (type === 'library' && !url) { setMsg('자료실은 네이버 블로그 글 주소가 필요합니다.'); return }
-
-    const common = {
-      naver_url: url, title,
-      summary: (form.summary || '').trim(),
-      thumbnail: (form.thumbnail || '').trim(),
-      published_at: form.published_at || todayStr(),
-      updated_at: todayStr(),
-      display_order: Number(form.display_order) || 100,
-      is_featured: !!form.is_featured,
-      status: form.status,
-    }
-    const data = type === 'salon' ? {
-      ...common,
-      slug: (form.slug || slugify(title)).trim(),
-      category: form.category, subcategory: (form.subcategory || '').trim(),
-      // 링크로 등록한 글은 본문을 비워도 됩니다 — 이때는 요약을 본문으로 씁니다.
-      content: (form.content || '').trim() || common.summary,
-      tags: String(form.tags || '').split(',').map((t) => t.trim()).filter(Boolean),
-      corner: form.corner || null, forecastYear: form.forecastYear || null, archiveVerdict: form.archiveVerdict || null,
-      is_home: !!form.is_home, is_pinned: !!form.is_pinned,
-      author: '양성길',
-    } : common
-
-    setBusy(true); setMsg('')
-    try {
-      const db = getDb()
-      const { collection, addDoc, doc, updateDoc } = await import('firebase/firestore')
-      if (editingId) {
-        await updateDoc(doc(db, cfg.collection, editingId), data)
-        setMsg(`✓ ${cfg.label} 글을 수정했습니다.`)
-      } else {
-        await addDoc(collection(db, cfg.collection), type === 'salon' ? { ...data, views: 0 } : data)
-        setMsg(`✓ ${cfg.label}에 등록했습니다.`)
-      }
-      reset()
-      await (type === 'salon' ? loadSalon() : type === 'library' ? loadLibrary() : loadTravel())
-    } catch (e) { setMsg('저장 오류: ' + e.message) }
-    setBusy(false)
-  }
-
-  async function remove(p, t) {
-    if (!confirm(`"${p.title}" 글을 삭제할까요?`)) return
-    try {
-      const db = getDb()
-      const { doc, deleteDoc } = await import('firebase/firestore')
-      await deleteDoc(doc(db, TYPES[t].collection, p.id))
-      if (editingId === p.id) reset()
-      await (t === 'salon' ? loadSalon() : t === 'library' ? loadLibrary() : loadTravel())
-      setMsg('✓ 삭제했습니다.')
-    } catch (e) { setMsg('삭제 오류: ' + e.message) }
-  }
-
-  const isSalon = type === 'salon'
-  const list = listTab === 'salon' ? salonPosts : listTab === 'library' ? libraryPosts : travelPosts
-
-  return (
-    <>
-      <p style={{ color: 'var(--muted)', marginBottom: 18, fontSize: '.95rem' }}>
-        네이버 블로그 글 주소를 넣고 <strong>가져오기</strong>를 누르면 제목·요약·대표 이미지를 자동으로 채워줍니다. 등록 위치를 고른 뒤 등록하세요.
-      </p>
-      {msg && <p style={msgStyle}>{msg}</p>}
-
-      <div className="grid grid--2" style={{ alignItems: 'start' }}>
-        <form className="form" onSubmit={save}>
-          <h3 style={{ marginBottom: 14 }}>{editingId ? `${TYPES[type].label} 글 수정` : '새 글 등록'}</h3>
-
-          <div className="field">
-            <label>등록 위치</label>
-            <div role="radiogroup" aria-label="등록 위치" style={{ display: 'flex', gap: 8 }}>
-              {Object.entries(TYPES).map(([k, c]) => (
-                <button key={k} type="button" role="radio" aria-checked={type === k} onClick={() => chooseType(k)}
-                  disabled={!!editingId && type !== k}
-                  className={type === k ? 'btn btn--primary' : 'btn btn--outline'}
-                  style={{ flex: 1, justifyContent: 'center', opacity: editingId && type !== k ? 0.4 : 1 }}>
-                  {c.label}
-                </button>
-              ))}
-            </div>
-            {editingId && <p style={{ color: 'var(--muted)', fontSize: '.82rem', marginTop: 6 }}>수정 중에는 등록 위치를 바꿀 수 없습니다.</p>}
-          </div>
-
-          <div className="field">
-            <label>네이버 블로그 글 주소{isSalon ? '' : ' *'}</label>
-            <div style={{ display: 'flex', gap: 8 }}>
-              <input name="naver_url" value={form.naver_url} onChange={on} required={!isSalon}
-                placeholder="https://blog.naver.com/intel007/..." style={{ flex: 1 }} />
-              <button type="button" className="btn btn--outline" onClick={fetchPreview} disabled={fetching} style={{ whiteSpace: 'nowrap' }}>
-                {fetching ? '불러오는 중…' : '가져오기'}
-              </button>
-            </div>
-          </div>
-
-          <ThumbnailField value={form.thumbnail} folder={TYPES[type].folder} setMsg={setMsg}
-            onChange={(url) => setForm((f) => ({ ...f, thumbnail: url }))} />
-
-          <div className="field"><label>제목 *</label><input name="title" value={form.title} onChange={on} required /></div>
-          <div className="field"><label>요약</label><textarea name="summary" value={form.summary} onChange={on} style={{ minHeight: 80 }} /></div>
-
-          {isSalon && (
-            <>
-              <div className="field"><label>카테고리 *</label>
-                <select name="category" value={form.category} onChange={on} style={selStyle}>
-                  {ALL_CATEGORIES.map((c) => <option key={c.slug} value={c.slug}>{c.groupKo} · {c.ko}</option>)}
-                </select>
-              </div>
-              <div className="field"><label>본문 (비우면 요약을 본문으로 사용)</label>
-                <textarea name="content" value={form.content} onChange={on} style={{ minHeight: 140 }} placeholder="문단은 빈 줄로 구분됩니다." />
-              </div>
-              <div className="field"><label>태그 (쉼표로 구분)</label><input name="tags" value={form.tags} onChange={on} placeholder="인공지능, 미래예측" /></div>
-              <details style={{ margin: '4px 0 14px' }}>
-                <summary style={{ cursor: 'pointer', color: 'var(--muted)', fontSize: '.9rem' }}>추가 설정 (슬러그 · 서브카테고리 · 코너)</summary>
-                <div style={{ marginTop: 12 }}>
-                  <div className="field"><label>슬러그 (URL, 비우면 제목으로 자동)</label><input name="slug" value={form.slug} onChange={on} placeholder="예: 2030-ai-agent" /></div>
-                  <div className="field"><label>서브카테고리</label><input name="subcategory" value={form.subcategory} onChange={on} /></div>
-                  <div className="field"><label>코너</label>
-                    <select name="corner" value={form.corner || ''} onChange={on} style={selStyle}>
-                      <option value="">일반</option><option value="insight">Future Insight</option>
-                      <option value="forecast">Future Forecast</option><option value="archive">Future Archive</option>
-                    </select>
-                  </div>
-                  {form.corner === 'forecast' && <div className="field"><label>전망 연도 (2030/2040/2050)</label><input name="forecastYear" value={form.forecastYear || ''} onChange={on} /></div>}
-                  {form.corner === 'archive' && <div className="field"><label>아카이브 평가 (예: 일부 적중)</label><input name="archiveVerdict" value={form.archiveVerdict || ''} onChange={on} /></div>}
-                </div>
-              </details>
-            </>
-          )}
-
-          <div className="grid grid--2" style={{ gap: 12 }}>
-            <div className="field"><label>작성일 (비우면 오늘)</label><input name="published_at" value={form.published_at} onChange={on} placeholder="2025-11-02" /></div>
-            <div className="field"><label>노출 순서</label><input name="display_order" type="number" value={form.display_order} onChange={on} /></div>
-          </div>
-          <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap', margin: '4px 0 16px' }}>
-            {isSalon ? (
-              <>
-                <label style={ck}><input type="checkbox" name="is_home" checked={!!form.is_home} onChange={on} /> 홈 노출</label>
-                <label style={ck}><input type="checkbox" name="is_featured" checked={!!form.is_featured} onChange={on} /> 대표글</label>
-                <label style={ck}><input type="checkbox" name="is_pinned" checked={!!form.is_pinned} onChange={on} /> 추천(상단고정)</label>
-              </>
-            ) : (
-              <label style={ck}><input type="checkbox" name="is_featured" checked={!!form.is_featured} onChange={on} /> {type === 'library' ? '추천 글 (맨 앞에 표시)' : '대표 여행기'}</label>
-            )}
-          </div>
-          <div className="field"><label>상태</label>
-            <select name="status" value={form.status} onChange={on} style={selStyle}>
-              <option value="published">공개(published)</option><option value="draft">임시저장(draft)</option>
-            </select>
-          </div>
-          <div style={{ display: 'flex', gap: 10 }}>
-            <button className="btn btn--primary" disabled={busy} style={{ flex: 1, justifyContent: 'center' }}>
-              {busy ? '저장 중…' : editingId ? '수정 저장' : `${TYPES[type].label}에 등록`}
-            </button>
-            {editingId && <button type="button" className="btn btn--outline" onClick={cancel}>취소</button>}
-          </div>
-        </form>
-
-        <div>
-          <div style={{ display: 'flex', gap: 8, marginBottom: 14, borderBottom: '1px solid var(--line)' }}>
-            <button type="button" onClick={() => setListTab('salon')} style={tabBtn(listTab === 'salon')}>미래살롱 ({salonPosts.length})</button>
-            <button type="button" onClick={() => setListTab('travel')} style={tabBtn(listTab === 'travel')}>세계여행 ({travelPosts.length})</button>
-            <button type="button" onClick={() => setListTab('library')} style={tabBtn(listTab === 'library')}>자료실 ({libraryPosts.length})</button>
-          </div>
-          {list.length === 0 && <p style={{ color: 'var(--muted)' }}>아직 등록된 글이 없습니다.</p>}
-          <div style={{ display: 'grid', gap: 10 }}>
-            {list.map((p) => (
-              <div key={p.id} className="card" style={{ padding: '14px 16px', display: 'flex', gap: 14, outline: editingId === p.id ? '2px solid var(--blue-600)' : 'none' }}>
-                {p.thumbnail
-                  ? <img src={proxiedImageUrl(p.thumbnail)} alt="" style={{ width: 84, height: 64, objectFit: 'cover', borderRadius: 8, flex: 'none' }} />
-                  : <div style={{ width: 84, height: 64, borderRadius: 8, background: 'var(--soft)', flex: 'none' }} />}
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div className="postcard__meta" style={{ marginBottom: 4 }}>
-                    {listTab === 'salon' && p.is_pinned && <span className="chip chip--pin">추천</span>}
-                    {listTab === 'travel' && p.is_featured && <span className="chip chip--pin">대표</span>}
-                    {listTab === 'library' && p.is_featured && <span className="chip chip--pin">추천</span>}
-                    {listTab === 'salon' && <span className="chip">{p.category}</span>}
-                    <span>{p.published_at}</span>
-                    {p.status !== 'published' && <span style={{ color: '#c0392b' }}>· {p.status}</span>}
-                  </div>
-                  <strong style={{ display: 'block', marginBottom: 8 }}>{p.title}</strong>
-                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                    <button className="btn btn--outline" style={btnSm} onClick={() => edit(p, listTab)}>수정</button>
-                    {listTab === 'salon' && <Link className="btn btn--outline" style={btnSm} href={`/futuresalon/${p.category}/${encodeURIComponent(p.slug)}`} target="_blank">보기</Link>}
-                    {p.naver_url && <a className="btn btn--outline" style={btnSm} href={p.naver_url} target="_blank" rel="noreferrer">원문</a>}
-                    <button className="btn btn--outline" style={{ ...btnSm, color: '#c0392b' }} onClick={() => remove(p, listTab)}>삭제</button>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-    </>
-  )
-}
-
-/* ========================= 공용: 대표 이미지(썸네일) 입력 ========================= */
-
-// 미리보기 + URL 입력 + 파일 업로드 + 삭제. 미래살롱/세계여행 폼이 함께 사용합니다.
-// folder: Storage 업로드 경로 (storage.rules에서 쓰기를 허용한 폴더여야 함)
-function ThumbnailField({ value, onChange, folder, setMsg }) {
-  const [uploading, setUploading] = useState(false)
-
-  async function upload(e) {
-    const file = e.target.files && e.target.files[0]
-    e.target.value = '' // 같은 파일을 다시 골라도 onChange가 매번 발생하도록 초기화
+  async function onFile(e) {
+    const file = e.target.files?.[0]
     if (!file) return
-    if (!file.type.startsWith('image/')) { setMsg('이미지 파일만 업로드할 수 있습니다.'); return }
-    if (file.size > 8 * 1024 * 1024) { setMsg('이미지 용량은 8MB 이하여야 합니다.'); return }
-
-    setUploading(true); setMsg('')
+    setUploading(true); setUpMsg('')
     try {
-      const storage = getStorageClient()
-      if (!storage) throw new Error('Firebase Storage가 설정되어 있지 않습니다.')
       const { ref, uploadBytes, getDownloadURL } = await import('firebase/storage')
-      const safeName = file.name.replace(/[^a-zA-Z0-9.\-_]/g, '_')
-      const fileRef = ref(storage, `${folder}/${Date.now()}-${safeName}`)
-      await uploadBytes(fileRef, file, { contentType: file.type })
-      onChange(await getDownloadURL(fileRef))
-      setMsg('✓ 대표 이미지를 업로드했습니다.')
-    } catch (e) {
-      setMsg('업로드 오류: ' + (e.message || String(e)))
-    }
+      const path = `post-thumbnails/${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`
+      const r = ref(getStorageClient(), path)
+      await uploadBytes(r, file, { contentType: file.type })
+      const url = await getDownloadURL(r)
+      onChange(url); setUpMsg('이미지를 올렸습니다.')
+    } catch (err) { setUpMsg('업로드 실패: ' + (err.code || err.message)) }
     setUploading(false)
   }
 
-  async function remove() {
-    const current = value
-    onChange('')
-    // 우리가 직접 업로드한 파일(folder/ 경로)이면 Storage에서도 함께 지워 안 쓰는 이미지가 쌓이지 않도록 한다.
-    // 블로그에서 가져온 외부 이미지 URL이면 건드리지 않는다.
-    if (current && current.includes(`${folder}%2F`)) {
-      try {
-        const storage = getStorageClient()
-        const { ref, deleteObject } = await import('firebase/storage')
-        await deleteObject(ref(storage, current))
-      } catch {
-        // 이미 지워졌거나 권한 문제 등은 조용히 무시 — 화면에서 썸네일은 이미 비워졌음
-      }
-    }
-    setMsg('✓ 대표 이미지를 삭제했습니다.')
+  async function fetchFromNaver() {
+    if (!naverUrl?.trim()) { setUpMsg('먼저 네이버 블로그 글 주소를 입력해 주세요.'); return }
+    setFetching(true); setUpMsg('')
+    try {
+      const res = await fetch('/api/og-image?url=' + encodeURIComponent(naverUrl.trim()))
+      const data = await res.json()
+      if (data?.image) { onChange(data.image); setUpMsg('네이버 대표 이미지를 가져왔습니다.') }
+      else setUpMsg('대표 이미지를 찾지 못했습니다.')
+    } catch (err) { setUpMsg('가져오기 실패: ' + err.message) }
+    setFetching(false)
   }
 
   return (
     <div className="field">
-      <label>대표 이미지 (썸네일)</label>
-      {value && (
-        <div style={{ position: 'relative', marginBottom: 8 }}>
-          <img src={proxiedImageUrl(value)} alt="" style={{ width: '100%', maxHeight: 180, objectFit: 'cover', borderRadius: 10, border: '1px solid var(--line)', display: 'block' }} />
-          <button type="button" onClick={remove} title="대표 이미지 삭제"
-            style={{ position: 'absolute', top: 8, right: 8, width: 30, height: 30, borderRadius: '50%', border: 'none', background: 'rgba(15,23,42,.72)', color: '#fff', fontSize: '1rem', lineHeight: 1, cursor: 'pointer' }}>
-            ✕
-          </button>
-        </div>
-      )}
-      <div style={{ display: 'flex', gap: 8 }}>
-        <input value={value || ''} onChange={(e) => onChange(e.target.value)} placeholder="자동으로 채워지거나 직접 입력" style={{ flex: 1 }} />
-        <label className="btn btn--outline" style={{ ...btnSm, whiteSpace: 'nowrap', cursor: uploading ? 'default' : 'pointer', opacity: uploading ? 0.6 : 1 }}>
-          {uploading ? '업로드 중…' : '파일로 추가'}
-          <input type="file" accept="image/*" onChange={upload} disabled={uploading} style={{ display: 'none' }} />
+      <span>대표 이미지 (선택)</span>
+      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+        <label style={{ ...btnSm, display: 'inline-block' }}>
+          {uploading ? '올리는 중…' : '이미지 파일 올리기'}
+          <input type="file" accept="image/*" onChange={onFile} style={{ display: 'none' }} />
         </label>
+        <button type="button" style={btnSm} onClick={fetchFromNaver} disabled={fetching}>{fetching ? '가져오는 중…' : '네이버에서 가져오기'}</button>
+        {value ? <button type="button" style={{ ...btnSm, color: '#c0392b' }} onClick={() => onChange('')}>이미지 지우기</button> : null}
       </div>
-      <p style={{ color: 'var(--muted)', fontSize: '.82rem', marginTop: 6 }}>블로그에서 자동으로 가져오거나, URL을 직접 입력하거나, 내 컴퓨터에 있는 이미지를 올릴 수 있습니다. (최대 8MB)</p>
+      <input value={value} onChange={(e) => onChange(e.target.value)} placeholder="또는 이미지 주소(URL) 붙여넣기" style={{ marginTop: 10 }} />
+      {value ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={proxiedImageUrl(value)} alt="대표 이미지 미리보기" style={{ marginTop: 12, maxWidth: 260, width: '100%', borderRadius: 12, display: 'block' }} />
+      ) : null}
+      {upMsg ? <small style={{ color: upMsg.includes('실패') || upMsg.includes('못') || upMsg.includes('먼저') ? '#c0392b' : '#1a7f37', fontSize: 12.5 }}>{upMsg}</small> : null}
     </div>
   )
 }
