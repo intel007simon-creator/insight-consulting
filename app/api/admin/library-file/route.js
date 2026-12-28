@@ -2,12 +2,12 @@ import { NextResponse } from 'next/server'
 import { del, list } from '@vercel/blob'
 import { handleUpload } from '@vercel/blob/client'
 import { ADMIN_UID, getAdminAuth } from '@/lib/firebaseAdmin'
-import { isUploadedFile, PDF_FOLDER, PDF_MAX_BYTES } from '@/lib/libraryFile'
+import { isUploadedFile, PDF_FOLDER, PDF_MAX_BYTES, THUMB_FOLDER, THUMB_MAX_BYTES } from '@/lib/libraryFile'
 
 export const runtime = 'nodejs'
 
 // 자료실 PDF 올리기/지우기/사용량. 파일은 브라우저에서 Vercel Blob으로 바로 가고(서버 요청 4.5MB 제한을 피함),
-// 여기서는 관리자인지 확인한 뒤 PDF 한 건만 올릴 수 있는 임시 토큰을 내줍니다.
+// 여기서는 관리자인지 확인한 뒤 PDF나 썸네일 한 건만 올릴 수 있는 임시 토큰을 내줍니다.
 async function denied(request) {
   const adminAuth = getAdminAuth()
   if (!adminAuth) return fail('서버에 FIREBASE_SERVICE_ACCOUNT_KEY가 설정되지 않았습니다.', 500)
@@ -36,7 +36,7 @@ export async function GET(request) {
     let cursor
     do {
       const page = await list({ cursor, limit: 1000 })
-      for (const b of page.blobs) { bytes += b.size; count += 1 }
+      for (const b of page.blobs) { bytes += b.size; if (/\.pdf$/i.test(b.pathname)) count += 1 }
       cursor = page.hasMore ? page.cursor : undefined
     } while (cursor)
     return NextResponse.json({ bytes, count })
@@ -53,6 +53,9 @@ export async function POST(request) {
       body: await request.json(),
       request,
       onBeforeGenerateToken: async (pathname) => {
+        if (pathname.startsWith(THUMB_FOLDER) && /\.jpg$/.test(pathname)) {
+          return { allowedContentTypes: ['image/jpeg'], maximumSizeInBytes: THUMB_MAX_BYTES, addRandomSuffix: true }
+        }
         if (!pathname.startsWith(PDF_FOLDER) || !/\.pdf$/i.test(pathname)) throw new Error('PDF 파일만 올릴 수 있습니다.')
         return { allowedContentTypes: ['application/pdf'], maximumSizeInBytes: PDF_MAX_BYTES, addRandomSuffix: true }
       },
