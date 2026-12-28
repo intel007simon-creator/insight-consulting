@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { SITE } from '@/lib/site'
+import { SITE, PARTNERS } from '@/lib/site'
 import VisitorCounter from '@/components/VisitorCounter'
 
 export default function Footer() {
@@ -41,6 +41,14 @@ export default function Footer() {
               <li><a href={SITE.facebook} target="_blank" rel="noreferrer">Facebook</a></li>
               <li><a href={SITE.linkedin} target="_blank" rel="noreferrer">LinkedIn</a></li>
               <li><Link href="/profile#contact">문의하기</Link></li>
+            </ul>
+          </div>
+          <div>
+            <h4>제휴 사이트</h4>
+            <ul>
+              {PARTNERS.map((p) => (
+                <li key={p.url}><a href={p.url} target="_blank" rel="noreferrer">{p.name}</a></li>
+              ))}
             </ul>
           </div>
         </div>
