@@ -131,6 +131,12 @@ ul { margin: 0; padding: 0; list-style: none; }
 .travelcard__body { padding:20px 22px 22px; display:flex; flex-direction:column; flex:1; }
 .travelcard__link { margin-top:14px; font-size:.86rem; font-weight:600; color: var(--blue-700); }
 
+.sharecard { position:relative; height:100%; transition: transform .16s; }
+.sharecard:hover { transform: translateY(-3px); }
+.sharecard .postcard:hover { transform:none; }
+.sharecard .travelcard__link { display:flex; align-items:center; min-height:38px; padding-right:96px; }
+.sharecard__copy { position:absolute; right:23px; bottom:23px; height:38px; padding:0 14px; border:1px solid var(--blue-100); border-radius:999px; background:#fff; color: var(--blue-700); font:inherit; font-size:.84rem; font-weight:600; cursor:pointer; }
+.sharecard__copy:hover { border-color: var(--blue-500); }
 
 /* Category chips */
 .catgrid { display:grid; gap:26px; }

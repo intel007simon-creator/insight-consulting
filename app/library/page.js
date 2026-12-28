@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { getLibraryPosts } from '@/lib/library'
+import ShareableCard from '@/components/ShareableCard'
 import { proxiedImageUrl } from '@/lib/imageProxy'
 import { isUploadedFile } from '@/lib/libraryFile'
 
@@ -30,7 +31,7 @@ function LibraryCard({ post }) {
         </div>
         <h3>{post.title}</h3>
         {summary ? <p>{summary}</p> : null}
-        <span className="travelcard__more">자세히 보기 →</span>
+        <span className="travelcard__link">자세히 보기 →</span>
       </div>
     </Link>
   )
@@ -56,7 +57,11 @@ export default async function Library() {
             </div>
           ) : (
             <div className="grid grid--3">
-              {posts.map((p) => <LibraryCard key={p.id} post={p} />)}
+              {posts.map((p) => (
+                <ShareableCard key={p.id} path={`/library/${p.id}`} title={p.title}>
+                  <LibraryCard post={p} />
+                </ShareableCard>
+              ))}
             </div>
           )}
         </div>

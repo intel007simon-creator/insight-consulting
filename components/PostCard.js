@@ -1,10 +1,20 @@
 import Link from 'next/link'
 import { getCategory } from '@/lib/categories'
 import { proxiedImageUrl } from '@/lib/imageProxy'
+import ShareableCard from './ShareableCard'
 
 // 세계여행 카드(TravelCard)와 같은 형태: 상단에 대표 이미지 1장, 아래에 글 정보.
 // 네이버 원문 URL이 있으면 클릭 시 네이버 블로그를 새 창으로 열고, 없으면 사이트 내부 상세 페이지로 이동합니다.
+// 한글 슬러그는 복사하면 %EB%.. 로 길게 늘어나므로, 공유 주소에는 짧은 글 ID를 씁니다.
 export default function PostCard({ post }) {
+  return (
+    <ShareableCard path={`/futuresalon/${post.category}/${post.id}`} title={post.title}>
+      <CardLink post={post} />
+    </ShareableCard>
+  )
+}
+
+function CardLink({ post }) {
   const cat = getCategory(post.category)
   const body = (
     <>
@@ -26,7 +36,7 @@ export default function PostCard({ post }) {
             {post.tags.slice(0, 3).map((t) => <span key={t} className="tag">#{t}</span>)}
           </div>
         )}
-        {post.naver_url && <span className="travelcard__link">네이버 블로그에서 보기 ↗</span>}
+        <span className="travelcard__link">{post.naver_url ? '네이버 블로그에서 보기 ↗' : '자세히 보기 →'}</span>
       </div>
     </>
   )
