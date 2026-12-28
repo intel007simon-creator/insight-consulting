@@ -26,7 +26,7 @@ export default async function FutureSalon() {
       <section className="section">
         <div className="container">
           <div className="sechead">
-            <div><span className="eyebrow">Latest</span><h2>최신 글</h2></div>
+            <div><span className="eyebrow">Latest</span><h2 className="section-title">최신글</h2></div>
             <Link href="/search" className="more">검색 →</Link>
           </div>
           <div className="grid grid--3">
