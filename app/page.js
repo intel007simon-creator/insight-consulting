@@ -88,8 +88,8 @@ export default async function Home() {
           <span className="eyebrow">Future Salon by Simon Yang</span>
           <h2 className="section-title">양성길의 미래살롱</h2>
           <p className="section-lead">
-            AI, 블록체인, 양자컴퓨팅, 로봇, 바이오, 우주산업 등 미래를 바꿀 기술과 사회 변화를
-            기록하고 분석하는 지식 아카이브입니다.
+            기술을 읽고, 변화를 해석하고, 미래를 예측합니다. 미래를 바꿀 기술과 사회 변화를 기록하고 분석하는 지식 아카이브로, 그동안 네이버 블로그에 쓴 글 중에서 좋은 글을 골라 모았습니다. 카드를 클릭하면 블로그 원문으로 이동합니다.
+            
           </p>
         </div>
       </section>
