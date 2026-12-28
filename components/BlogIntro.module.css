@@ -1,0 +1,14 @@
+.inner { display:grid; grid-template-columns: 1.25fr 1fr; gap:48px; align-items:center; word-break:keep-all; }
+.action { margin-top:26px; }
+.panel { padding:32px; background:#fff; border:1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow-sm); }
+.label { color: var(--muted); font-weight:600; }
+.total { margin-top:4px; color: var(--navy); font-size: clamp(2.6rem, 6vw, 3.8rem); font-weight:800; line-height:1.15; letter-spacing:-.03em; }
+.total span { color: var(--blue-600); }
+.note { margin-top:6px; color: var(--muted); }
+.picks { margin-top:24px; padding-top:20px; border-top:1px solid var(--line); }
+.picks p { margin-bottom:12px; font-size:.9rem; font-weight:600; color: var(--ink); }
+
+@media (max-width: 900px) {
+  .inner { grid-template-columns: minmax(0, 1fr); gap:32px; }
+  .panel { padding:26px 22px; }
+}

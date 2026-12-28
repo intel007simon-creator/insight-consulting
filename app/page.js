@@ -4,6 +4,7 @@ import { SITE } from '@/lib/site'
 import { CATEGORY_GROUPS } from '@/lib/categories'
 import { getPosts } from '@/lib/data'
 import PostCard from '@/components/PostCard'
+import BlogIntro from '@/components/BlogIntro'
 
 const FIELDS = ['인공지능', '4차산업혁명', '블록체인', 'Web3', '빅데이터', '로보틱스', '메타버스', '디지털전환', '미래사회', '신기술 전략']
 const techGroup = CATEGORY_GROUPS[0] // Future Technology
@@ -37,6 +38,9 @@ export default async function Home() {
           </div>
         </div>
       </section>
+
+      {/* 네이버 블로그 소개 */}
+      <BlogIntro />
 
       {/* 2. 회사소개 */}
       <section className="section">
