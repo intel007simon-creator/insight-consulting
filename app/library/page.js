@@ -1,6 +1,8 @@
 import Link from 'next/link'
 import { getLibraryPosts } from '@/lib/library'
+import ShareableCard from '@/components/ShareableCard'
 import { proxiedImageUrl } from '@/lib/imageProxy'
+import { isUploadedFile } from '@/lib/libraryFile'
 
 export const revalidate = 0
 export const dynamic = 'force-dynamic'
@@ -25,11 +27,11 @@ function LibraryCard({ post }) {
         <div className="travelcard__meta">
           {post.published_at ? <span>{post.published_at}</span> : null}
           <span className="chip">자료실</span>
-          {post.file_url ? <span className="chip">첨부 파일</span> : null}
+          {post.file_url ? <span className="chip">{isUploadedFile(post.file_url) ? 'PDF' : '첨부 파일'}</span> : null}
         </div>
         <h3>{post.title}</h3>
         {summary ? <p>{summary}</p> : null}
-        <span className="travelcard__more">자세히 보기 →</span>
+        <span className="travelcard__link">자세히 보기 →</span>
       </div>
     </Link>
   )
@@ -55,7 +57,11 @@ export default async function Library() {
             </div>
           ) : (
             <div className="grid grid--3">
-              {posts.map((p) => <LibraryCard key={p.id} post={p} />)}
+              {posts.map((p) => (
+                <ShareableCard key={p.id} path={`/library/${p.id}`} title={p.title}>
+                  <LibraryCard post={p} />
+                </ShareableCard>
+              ))}
             </div>
           )}
         </div>

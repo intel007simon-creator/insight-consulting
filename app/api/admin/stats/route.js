@@ -1,14 +1,14 @@
 import { NextResponse } from 'next/server'
 import { isAdminRequest } from '@/lib/adminRequest'
 import { analyticsReady } from '@/lib/vercelAnalytics'
-import { isPostPath, postDaily, siteStats } from '@/lib/visitStats'
+import { isPostPath, MAX_PATHS, postDaily, siteStats } from '@/lib/visitStats'
 
 export const runtime = 'nodejs'
 
 const DAYS = [7, 30]
 const json = (body, status = 200) => NextResponse.json(body, { status, headers: { 'Cache-Control': 'no-store' } })
 
-// 관리자 방문 통계. ?days=7|30, 글 하나만 볼 때는 &path=...(최대 2개)
+// 관리자 방문 통계. ?days=7|30, 글 하나만 볼 때는 &path=...
 export async function GET(request) {
   if (!(await isAdminRequest(request))) {
     return json({ error: '관리자 로그인이 필요합니다. 로그아웃한 뒤 다시 로그인해 주세요.' }, 401)
@@ -18,7 +18,7 @@ export async function GET(request) {
   const { searchParams } = new URL(request.url)
   const days = Number(searchParams.get('days'))
   const paths = searchParams.getAll('path')
-  if (!DAYS.includes(days) || paths.length > 2 || !paths.every(isPostPath)) return json({ error: '잘못된 요청입니다.' }, 400)
+  if (!DAYS.includes(days) || paths.length > MAX_PATHS || !paths.every(isPostPath)) return json({ error: '잘못된 요청입니다.' }, 400)
 
   try {
     return json(paths.length ? await postDaily(days, paths) : await siteStats(days))

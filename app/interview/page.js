@@ -1,5 +1,6 @@
 import { SITE } from '@/lib/site'
 import { getInterviewPosts } from '@/lib/interview'
+import ShareableCard from '@/components/ShareableCard'
 import TravelCard from '@/components/TravelCard'
 
 export const revalidate = 60
@@ -32,7 +33,11 @@ export default async function Interview() {
             </div>
           ) : (
             <div className="grid grid--3">
-              {posts.map((p) => <TravelCard key={p.id} type="interview" post={p} />)}
+              {posts.map((p) => (
+                <ShareableCard key={p.id} path={`/interview/${p.id}`} title={p.title}>
+                  <TravelCard type="interview" post={p} />
+                </ShareableCard>
+              ))}
             </div>
           )}
         </div>
