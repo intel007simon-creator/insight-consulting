@@ -32,7 +32,7 @@ export default async function Interview() {
             </div>
           ) : (
             <div className="grid grid--3">
-              {posts.map((p) => <TravelCard key={p.id} post={p} />)}
+              {posts.map((p) => <TravelCard key={p.id} type="interview" post={p} />)}
             </div>
           )}
         </div>

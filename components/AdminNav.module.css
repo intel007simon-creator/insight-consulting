@@ -1,0 +1,5 @@
+.nav { border-bottom: 1px solid var(--line); background: var(--soft); }
+.nav > div { display: flex; gap: 24px; }
+.nav a { padding: 14px 2px 12px; border-bottom: 2px solid transparent; color: var(--muted); font-weight: 600; }
+.nav a:hover { color: var(--ink); }
+.nav a[aria-current] { color: var(--ink); border-color: var(--blue-600); }

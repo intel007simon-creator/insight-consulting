@@ -1,0 +1,12 @@
+.legend { display: flex; gap: 18px; margin-bottom: 10px; font-size: .88rem; color: var(--muted); }
+.legend li { display: flex; align-items: center; gap: 7px; }
+.legend i, .tip i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; }
+.plot { position: relative; width: 100%; }
+.plot svg { display: block; touch-action: pan-y; }
+.plot svg:focus-visible { outline: 2px solid var(--blue-500); outline-offset: 4px; border-radius: 4px; }
+.plot text { fill: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.grid { stroke: var(--line); }
+.axis, .cross { stroke: #c2c9d6; }
+.tip { position: absolute; top: 12px; padding: 9px 12px; border-radius: 10px; background: #fff; box-shadow: var(--shadow-md); border: 1px solid var(--line); font-size: .85rem; line-height: 1.6; color: var(--muted); pointer-events: none; white-space: nowrap; }
+.tip div { display: flex; align-items: center; gap: 7px; }
+.tip strong { color: var(--ink); }

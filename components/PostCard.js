@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { getCategory } from '@/lib/categories'
 import { proxiedImageUrl } from '@/lib/imageProxy'
+import PostLink from './PostLink'
 
 // 세계여행 카드(TravelCard)와 같은 형태: 상단에 대표 이미지 1장, 아래에 글 정보.
 // 네이버 원문 URL이 있으면 클릭 시 네이버 블로그를 새 창으로 열고, 없으면 사이트 내부 상세 페이지로 이동합니다.
@@ -32,7 +33,7 @@ export default function PostCard({ post }) {
   )
 
   if (post.naver_url) {
-    return <a href={post.naver_url} target="_blank" rel="noreferrer" className="postcard travelcard">{body}</a>
+    return <PostLink type="salon" id={post.id} href={post.naver_url}>{body}</PostLink>
   }
   return <Link href={`/futuresalon/${post.category}/${post.slug}`} className="postcard travelcard">{body}</Link>
 }
