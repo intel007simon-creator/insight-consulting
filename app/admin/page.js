@@ -263,7 +263,7 @@ export default function AdminPage() {
           <label>분류
             <select name="category" value={form.category} onChange={onChange}>
               <option value="">선택 안 함</option>
-              {ALL_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+              {ALL_CATEGORIES.map((c) => <option key={c.slug} value={c.slug}>{c.ko} ({c.name})</option>)}
             </select>
           </label>
           <label>대표 이미지 주소<input name="thumbnail" value={form.thumbnail} onChange={onChange} placeholder="비워 두면 기본 이미지가 표시됩니다" /></label>
