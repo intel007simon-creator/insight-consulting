@@ -243,3 +243,19 @@ ul { margin: 0; padding: 0; list-style: none; }
 .pinmodal__box input { padding:12px 14px; border:1px solid var(--line); border-radius:10px; font:inherit; font-size:1.2rem; letter-spacing:.3em; text-align:center; }
 .pinmodal__err { color:#c0392b; font-size:.86rem; margin:0; }
 .pinmodal__actions { display:flex; gap:8px; justify-content:flex-end; }
+
+/* ---------- 어드민 글 등록 폼 ---------- */
+.form > label, .form-row > label { display:block; margin-bottom:16px; font-weight:600; font-size:.9rem; color:#33415a; }
+.form > label > input:not([type=file]), .form > label > textarea, .form > label > select,
+.form-row > label:not(.check) > input, .form-row > label > select { display:block; width:100%; margin-top:6px; padding:12px 14px; border:1px solid var(--line); border-radius:10px; font:inherit; font-weight:400; background: var(--soft); }
+.form > label > input[type=file] { display:block; margin-top:6px; font:inherit; font-weight:400; max-width:100%; }
+.form > p, .form > img, .form > .btn { margin-bottom:16px; }
+.form-row { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:16px; align-items:end; }
+.form-row > .check { display:flex; align-items:center; gap:8px; }
+.form-error { color:#c0392b; }
+.form-ok { color: var(--blue-700); }
+.tabs { display:flex; flex-wrap:wrap; gap:8px; }
+.tab { padding:10px 18px; border:1px solid var(--line); border-radius:10px; background:#fff; color: var(--muted); font:inherit; font-weight:600; cursor:pointer; }
+.tab.is-active { background: var(--blue-600); border-color: var(--blue-600); color:#fff; }
+.admin-item { display:flex; justify-content:space-between; align-items:center; gap:14px; flex-wrap:wrap; padding:14px 16px; border:1px solid var(--line); border-radius: var(--radius); background:#fff; }
+.btn--sm { padding:7px 14px; font-size:.85rem; }

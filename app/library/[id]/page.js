@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { getLibraryPost } from '@/lib/library'
+import { formatFileSize, isUploadedFile } from '@/lib/libraryFile'
 
 export const revalidate = 0
 export const dynamic = 'force-dynamic'
@@ -11,6 +12,8 @@ export default async function LibraryPostPage({ params }) {
   const post = await getLibraryPost(id)
   if (!post) notFound()
   const fileUrl = post.file_url || ''
+  const uploaded = isUploadedFile(fileUrl)
+  const size = formatFileSize(post.file_size)
   const isImage = /\.(png|jpe?g|gif|webp|svg)(\?|$)/i.test(fileUrl)
   return (
     <>
@@ -37,13 +40,18 @@ export default async function LibraryPostPage({ params }) {
             </div>
           ) : null}
           <div style={{ marginTop: 36, display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-            {fileUrl ? (
+            {uploaded ? (
+              <>
+                <a href={fileUrl} target="_blank" rel="noreferrer" className="btn btn--primary">PDF 보기{size ? ` (${size})` : ''}</a>
+                <a href={`${fileUrl}?download=1`} className="btn btn--outline">내려받기</a>
+              </>
+            ) : fileUrl ? (
               <a href={fileUrl} target="_blank" rel="noreferrer" className="btn btn--primary">{post.file_name ? `첨부 파일 열기: ${post.file_name}` : '첨부 파일 열기 (PDF·이미지)'}</a>
             ) : null}
             {post.naver_url ? (
-              <a href={post.naver_url} target="_blank" rel="noreferrer" className="btn btn--ghost">외부 링크 열기</a>
+              <a href={post.naver_url} target="_blank" rel="noreferrer" className="btn btn--outline">외부 링크 열기</a>
             ) : null}
-            <Link href="/library" className="btn btn--ghost">자료실 목록으로</Link>
+            <Link href="/library" className="btn btn--outline">자료실 목록으로</Link>
           </div>
         </div>
       </section>

@@ -5,8 +5,8 @@ import { getDb, getAuthClient, getStorageClient } from '@/lib/firebase'
 import { ALL_CATEGORIES } from '@/lib/categories'
 import { getAllTravelPostsForAdmin, TRAVEL_COLLECTION } from '@/lib/travel'
 import { getAllLibraryPostsForAdmin, LIBRARY_COLLECTION } from '@/lib/library'
+import { checkPdf, formatFileSize, isUploadedFile, PDF_FOLDER, PDF_MAX_MB, safePdfName } from '@/lib/libraryFile'
 
-const ADMIN_EMAIL_DOMAIN = '@insightconsulting.kr'
 const TYPES = [
   { id: 'travel', label: '양성길의세계여행', collection: TRAVEL_COLLECTION },
   { id: 'salon', label: '미래살롱', collection: 'salon_posts' },
@@ -16,7 +16,45 @@ const TYPES = [
 const EMPTY_FORM = {
   title: '', body: '', naver_url: '', summary: '', category: '', thumbnail: '',
   published_at: '', display_order: 999, is_featured: false, status: 'published',
-  file_url: '', file_name: '',
+  file_url: '', file_name: '', file_size: 0,
+}
+const LIBRARY_FILE_API = '/api/admin/library-file'
+
+async function adminHeaders() {
+  const token = await getAuthClient().currentUser.getIdToken()
+  return { Authorization: `Bearer ${token}` }
+}
+
+async function uploadPdf(file, onProgress) {
+  const headers = await adminHeaders()
+  const pathname = PDF_FOLDER + safePdfName(file.name)
+  // SDK의 upload()는 서버가 알려 준 실패 이유를 버리므로, 토큰을 직접 받아 이유를 화면에 보여 줍니다.
+  const check = await fetch(LIBRARY_FILE_API, {
+    method: 'POST',
+    headers: { ...headers, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ type: 'blob.generate-client-token', payload: { pathname, multipart: false, clientPayload: null } }),
+  })
+  const data = await check.json().catch(() => ({}))
+  if (!check.ok) throw new Error(data.error || '업로드를 준비하지 못했습니다.')
+  const { put } = await import('@vercel/blob/client')
+  const blob = await put(pathname, file, {
+    access: 'public', token: data.clientToken, contentType: 'application/pdf',
+    onUploadProgress: ({ percentage }) => onProgress(Math.round(percentage)),
+  })
+  return blob.url
+}
+
+// 저장 공간이 차지 않도록 더 이상 쓰지 않는 PDF를 지웁니다. 실패해도 글 저장·삭제에는 영향이 없습니다.
+async function deleteUploadedPdf(url) {
+  if (!isUploadedFile(url)) return
+  try {
+    const headers = await adminHeaders()
+    await fetch(LIBRARY_FILE_API, {
+      method: 'DELETE',
+      headers: { ...headers, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url }),
+    })
+  } catch (e) { console.error('[library] PDF 삭제 실패', e) }
 }
 
 function todayStr() {
@@ -57,6 +95,8 @@ export default function AdminPage() {
   const [busy, setBusy] = useState(false)
   const [fetching, setFetching] = useState(false)
   const [uploading, setUploading] = useState(false)
+  const [pdf, setPdf] = useState(null)
+  const [progress, setProgress] = useState(null)
 
   useEffect(() => {
     let unsub = () => {}
@@ -79,10 +119,17 @@ export default function AdminPage() {
   async function login(e) {
     e.preventDefault(); setLoginError(''); setBusy(true)
     try {
-      const { signInWithEmailAndPassword } = await import('firebase/auth')
-      const email = id.includes('@') ? id.trim() : id.trim() + ADMIN_EMAIL_DOMAIN
-      await signInWithEmailAndPassword(getAuthClient(), email, pw)
-    } catch (err) { setLoginError('로그인에 실패했습니다. 아이디와 비밀번호를 확인해 주세요.') }
+      // 아이디/비밀번호는 Vercel 환경변수(ADMIN_USERNAME / ADMIN_PASSWORD)와 서버에서 대조합니다.
+      const res = await fetch('/api/admin/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: id.trim(), password: pw }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || '로그인에 실패했습니다.')
+      const { signInWithCustomToken } = await import('firebase/auth')
+      await signInWithCustomToken(getAuthClient(), data.token)
+    } catch (err) { setLoginError(err.message || '로그인에 실패했습니다.') }
     setBusy(false)
   }
 
@@ -92,7 +139,7 @@ export default function AdminPage() {
   }
 
   function chooseType(next) {
-    setType(next); setListTab(next); setEditingId(null)
+    setType(next); setListTab(next); setEditingId(null); setPdf(null)
     setForm({ ...EMPTY_FORM, published_at: todayStr() }); setMsg('')
   }
 
@@ -136,12 +183,34 @@ export default function AdminPage() {
     setUploading(false)
   }
 
+  async function onPdfFile(e) {
+    const file = e.target.files && e.target.files[0]
+    e.target.value = '' // 같은 파일을 다시 골라도 동작하도록 초기화
+    if (!file) return
+    const problem = await checkPdf(file)
+    if (problem) { setMsg('PDF 선택 실패: ' + problem); return }
+    setPdf(file); setMsg('')
+    setForm((f) => ({ ...f, title: f.title || safePdfName(file.name).replace(/\.pdf$/, '') }))
+  }
+
+  function removeAttachment() {
+    setPdf(null)
+    setForm((f) => ({ ...f, file_url: '', file_name: '', file_size: 0 }))
+  }
+
   async function save(e) {
     e.preventDefault(); setBusy(true); setMsg('')
+    let uploadedUrl = ''
     try {
       const target = TYPES.find((t) => t.id === type)
-      if (type === 'library' && !form.body.trim() && !form.naver_url.trim()) {
-        throw new Error('본문을 입력해 주세요.')
+      if (type === 'library' && !form.body.trim() && !form.naver_url.trim() && !form.file_url.trim() && !pdf) {
+        throw new Error('본문을 입력하거나 PDF를 골라 주세요.')
+      }
+      let file = { file_url: form.file_url.trim(), file_name: form.file_name.trim(), file_size: form.file_size || 0 }
+      if (type === 'library' && pdf) {
+        setProgress(0)
+        uploadedUrl = await uploadPdf(pdf, setProgress)
+        file = { file_url: uploadedUrl, file_name: safePdfName(pdf.name), file_size: pdf.size }
       }
       const { collection, addDoc, doc, updateDoc, serverTimestamp } = await import('firebase/firestore')
       const common = {
@@ -159,35 +228,44 @@ export default function AdminPage() {
       const data = type === 'salon'
         ? { ...common, youtube_url: '' }
         : type === 'library'
-          ? { ...common, body: form.body.trim(), file_url: form.file_url.trim(), file_name: form.file_name.trim() }
+          ? { ...common, body: form.body.trim(), ...file }
           : common
       if (editingId) {
         await updateDoc(doc(getDb(), target.collection, editingId), data)
+        if (type === 'library') {
+          const before = libraryPosts.find((p) => p.id === editingId)?.file_url
+          if (before && before !== data.file_url) await deleteUploadedPdf(before)
+        }
         setMsg('수정했습니다.')
       } else {
         await addDoc(collection(getDb(), target.collection), { ...data, created_at: serverTimestamp() })
         setMsg(target.label + '에 등록했습니다.')
       }
-      setEditingId(null)
+      uploadedUrl = ''
+      setEditingId(null); setPdf(null)
       setForm({ ...EMPTY_FORM, published_at: todayStr() })
       await reloadAll()
-    } catch (err) { setMsg('저장 실패: ' + (err.code || err.message)) }
-    setBusy(false)
+    } catch (err) {
+      setMsg('저장 실패: ' + (err.code || err.message))
+      if (uploadedUrl) await deleteUploadedPdf(uploadedUrl)
+    }
+    setProgress(null); setBusy(false)
   }
 
   function startEdit(post, postType) {
-    setType(postType); setListTab(postType); setEditingId(post.id)
+    setType(postType); setListTab(postType); setEditingId(post.id); setPdf(null)
     setForm({ ...EMPTY_FORM, ...post, published_at: post.published_at || todayStr() })
     setMsg('')
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
   async function remove(post, postType) {
-    if (!window.confirm('이 글을 삭제할까요?')) return
+    if (!window.confirm(isUploadedFile(post.file_url) ? '이 글과 첨부 PDF를 삭제할까요?' : '이 글을 삭제할까요?')) return
     try {
       const target = TYPES.find((t) => t.id === postType)
       const { doc, deleteDoc } = await import('firebase/firestore')
       await deleteDoc(doc(getDb(), target.collection, post.id))
+      if (postType === 'library') await deleteUploadedPdf(post.file_url)
       setMsg('삭제했습니다.')
       await reloadAll()
     } catch (err) { setMsg('삭제 실패: ' + (err.code || err.message)) }
@@ -225,11 +303,11 @@ export default function AdminPage() {
             <span className="eyebrow">Admin</span>
             <h1 style={{ margin: '10px 0 0' }}>글 등록</h1>
           </div>
-          <button className="btn btn--ghost" onClick={logout}>로그아웃</button>
+          <button className="btn btn--outline" onClick={logout}>로그아웃</button>
         </div>
         <p className="lead" style={{ margin: '14px 0 26px' }}>
           {isLibrary
-            ? '자료실 글을 제목과 본문으로 직접 써서 게시합니다. 강의 PDF·명함 등 첨부 파일 링크도 넣을 수 있습니다.'
+            ? '자료실 글을 제목과 본문으로 직접 써서 게시합니다. PDF는 컴퓨터에서 골라 바로 올릴 수 있습니다.'
             : '네이버 블로그 글 주소를 붙여넣고 ‘네이버에서 가져오기’를 누르면 제목·요약·대표 이미지·날짜가 자동으로 채워집니다. 미래살롱은 유튜브 링크 없이도 등록할 수 있습니다.'}
         </p>
 
@@ -245,7 +323,7 @@ export default function AdminPage() {
             <input name="naver_url" value={form.naver_url} onChange={onChange} placeholder="https://blog.naver.com/..." required={!isSalon && !isLibrary} />
           </label>
           {!isLibrary ? (
-            <button type="button" className="btn btn--ghost" onClick={fetchFromNaver} disabled={fetching} style={{ justifySelf: 'start' }}>
+            <button type="button" className="btn btn--outline" onClick={fetchFromNaver} disabled={fetching} style={{ justifySelf: 'start' }}>
               {fetching ? '가져오는 중…' : '네이버에서 가져오기'}
             </button>
           ) : null}
@@ -256,8 +334,19 @@ export default function AdminPage() {
           <label>요약<textarea name="summary" value={form.summary} onChange={onChange} rows={3} placeholder={isLibrary ? '비워 두면 본문 앞부분이 목록에 표시됩니다.' : ''} /></label>
           {isLibrary ? (
             <>
-              <label>첨부 파일 링크 (선택)<input name="file_url" value={form.file_url} onChange={onChange} placeholder="강의 PDF·이미지 파일 주소 (예: 구글 드라이브 공유 링크)" /></label>
-              <label>첨부 파일 이름 (선택)<input name="file_name" value={form.file_name} onChange={onChange} placeholder="예: 2026 강의자료.pdf" /></label>
+              <label>PDF 올리기 (선택, {PDF_MAX_MB}MB까지)<input type="file" accept="application/pdf,.pdf" onChange={onPdfFile} disabled={busy} /></label>
+              {pdf || form.file_url ? (
+                <p style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+                  <span>첨부: <strong>{pdf ? pdf.name.normalize('NFC') : form.file_name || '첨부 파일'}</strong> {formatFileSize(pdf ? pdf.size : form.file_size)}</span>
+                  <button type="button" className="btn btn--outline" onClick={removeAttachment} disabled={busy}>첨부 빼기</button>
+                </p>
+              ) : null}
+              {!pdf && !isUploadedFile(form.file_url) ? (
+                <>
+                  <label>첨부 파일 링크 (선택)<input name="file_url" value={form.file_url} onChange={onChange} placeholder="강의 PDF·이미지 파일 주소 (예: 구글 드라이브 공유 링크)" /></label>
+                  <label>첨부 파일 이름 (선택)<input name="file_name" value={form.file_name} onChange={onChange} placeholder="예: 2026 강의자료.pdf" /></label>
+                </>
+              ) : null}
             </>
           ) : null}
           <label>분류
@@ -288,8 +377,8 @@ export default function AdminPage() {
           </div>
           {msg ? <p className={msg.includes('실패') || msg.includes('입력') ? 'form-error' : 'form-ok'}>{msg}</p> : null}
           <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-            <button className="btn btn--primary" disabled={busy}>{busy ? '저장 중…' : editingId ? '수정 저장' : '등록하기'}</button>
-            {editingId ? <button type="button" className="btn btn--ghost" onClick={() => chooseType(type)}>수정 취소</button> : null}
+            <button className="btn btn--primary" disabled={busy}>{progress !== null && progress < 100 ? `PDF 올리는 중… ${progress}%` : busy ? '저장 중…' : editingId ? '수정 저장' : '등록하기'}</button>
+            {editingId ? <button type="button" className="btn btn--outline" onClick={() => chooseType(type)}>수정 취소</button> : null}
           </div>
           {isLibrary ? <p style={{ color: '#667', fontSize: 14 }}>등록하면 <Link href="/library">자료실</Link>에 바로 게시되고, 카드를 클릭하면 본문 상세 페이지가 열립니다.</p> : null}
         </form>
@@ -312,10 +401,10 @@ export default function AdminPage() {
               </div>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 {listTab === 'library'
-                  ? <Link className="btn btn--ghost btn--sm" href={`/library/${p.id}`}>보기</Link>
-                  : p.naver_url ? <a className="btn btn--ghost btn--sm" href={p.naver_url} target="_blank" rel="noreferrer">보기</a> : null}
-                <button type="button" className="btn btn--ghost btn--sm" onClick={() => startEdit(p, listTab)}>수정</button>
-                <button type="button" className="btn btn--ghost btn--sm" onClick={() => remove(p, listTab)}>삭제</button>
+                  ? <Link className="btn btn--outline btn--sm" href={`/library/${p.id}`}>보기</Link>
+                  : p.naver_url ? <a className="btn btn--outline btn--sm" href={p.naver_url} target="_blank" rel="noreferrer">보기</a> : null}
+                <button type="button" className="btn btn--outline btn--sm" onClick={() => startEdit(p, listTab)}>수정</button>
+                <button type="button" className="btn btn--outline btn--sm" onClick={() => remove(p, listTab)}>삭제</button>
               </div>
             </div>
           ))}

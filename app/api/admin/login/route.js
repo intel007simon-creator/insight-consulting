@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { timingSafeEqual } from 'node:crypto'
-import { getAdminAuth, getAdminDb } from '@/lib/firebaseAdmin'
+import { ADMIN_UID, getAdminAuth, getAdminDb } from '@/lib/firebaseAdmin'
 
 export const runtime = 'nodejs'
 
@@ -51,7 +51,7 @@ async function issueToken() {
   }
 
   try {
-    const token = await adminAuth.createCustomToken('site-admin')
+    const token = await adminAuth.createCustomToken(ADMIN_UID)
     return NextResponse.json({ token })
   } catch (e) {
     return NextResponse.json({ error: '토큰 발급 실패: ' + (e.message || String(e)) }, { status: 500 })
