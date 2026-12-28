@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { ADMIN_UID } from '@/lib/adminUid'
 import StorageUsage from '@/components/StorageUsage'
@@ -8,7 +8,7 @@ import { ALL_CATEGORIES } from '@/lib/categories'
 import { proxiedImageUrl } from '@/lib/imageProxy'
 import { getAllTravelPostsForAdmin, TRAVEL_COLLECTION } from '@/lib/travel'
 import { getAllLibraryPostsForAdmin, LIBRARY_COLLECTION } from '@/lib/library'
-import { checkPdf, formatFileSize, isUploadedFile, PDF_FOLDER, PDF_MAX_MB, safePdfName } from '@/lib/libraryFile'
+import { checkPdf, formatFileSize, isAutoThumb, isUploadedFile, PDF_FOLDER, PDF_MAX_MB, safePdfName, THUMB_FOLDER } from '@/lib/libraryFile'
 
 // 홈페이지의 미래살롱(lib/data.js)이 읽는 컬렉션
 const SALON_COLLECTION = 'posts'
@@ -44,9 +44,8 @@ async function loadStorageUsage() {
   return data
 }
 
-async function uploadPdf(file, onProgress) {
+async function uploadBlob(pathname, file, contentType, onProgress) {
   const headers = await adminHeaders()
-  const pathname = PDF_FOLDER + safePdfName(file.name)
   // SDK의 upload()는 서버가 알려 준 실패 이유를 버리므로, 토큰을 직접 받아 이유를 화면에 보여 줍니다.
   const check = await fetch(LIBRARY_FILE_API, {
     method: 'POST',
@@ -57,14 +56,14 @@ async function uploadPdf(file, onProgress) {
   if (!check.ok) throw new Error(data.error || '업로드를 준비하지 못했습니다.')
   const { put } = await import('@vercel/blob/client')
   const blob = await put(pathname, file, {
-    access: 'public', token: data.clientToken, contentType: 'application/pdf',
-    onUploadProgress: ({ percentage }) => onProgress(Math.round(percentage)),
+    access: 'public', token: data.clientToken, contentType,
+    onUploadProgress: ({ percentage }) => onProgress?.(Math.round(percentage)),
   })
   return blob.url
 }
 
-// 저장 공간이 차지 않도록 더 이상 쓰지 않는 PDF를 지웁니다. 실패해도 글 저장·삭제에는 영향이 없습니다.
-async function deleteUploadedPdf(url) {
+// 저장 공간이 차지 않도록 더 이상 쓰지 않는 PDF와 썸네일을 지웁니다. 실패해도 글 저장·삭제에는 영향이 없습니다.
+async function deleteUploaded(url) {
   if (!isUploadedFile(url)) return
   try {
     const headers = await adminHeaders()
@@ -73,7 +72,7 @@ async function deleteUploadedPdf(url) {
       headers: { ...headers, 'Content-Type': 'application/json' },
       body: JSON.stringify({ url }),
     })
-  } catch (e) { console.error('[library] PDF 삭제 실패', e) }
+  } catch (e) { console.error('[library] 파일 삭제 실패', e) }
 }
 
 function todayStr() {
@@ -121,6 +120,7 @@ export default function AdminPage() {
   const [uploading, setUploading] = useState(false)
   const [pdf, setPdf] = useState(null)
   const [progress, setProgress] = useState(null)
+  const [thumbMsg, setThumbMsg] = useState('')
 
   useEffect(() => {
     let unsub = () => {}
@@ -134,6 +134,38 @@ export default function AdminPage() {
   }, [])
 
   useEffect(() => { if (user) reloadAll() }, [user])
+
+  // PDF가 있는데 대표 이미지가 없는 자료는 첫 페이지로 썸네일을 만들어 넣습니다. 새 글과 예전 글 모두 여기서 처리합니다.
+  const thumbTried = useRef(new Set())
+  useEffect(() => {
+    if (!user) return
+    const todo = libraryPosts.filter((p) => isUploadedFile(p.file_url) && !p.thumbnail && !thumbTried.current.has(p.file_url))
+    if (!todo.length) return
+    todo.forEach((p) => thumbTried.current.add(p.file_url))
+    makeThumbs(todo)
+  }, [user, libraryPosts])
+
+  async function makeThumbs(todo) {
+    setThumbMsg('PDF 첫 페이지로 썸네일을 만드는 중입니다. 잠시 이 화면을 열어 두세요.')
+    let failed = 0
+    for (const p of todo) {
+      let url = ''
+      try {
+        const { renderPdfThumb } = await import('@/lib/pdfThumb')
+        const { doc, updateDoc } = await import('firebase/firestore')
+        const image = await renderPdfThumb(p.file_url)
+        url = await uploadBlob(`${THUMB_FOLDER}${p.id}.jpg`, image, 'image/jpeg')
+        await updateDoc(doc(getDb(), LIBRARY_COLLECTION, p.id), { thumbnail: url })
+        thumbTried.current.delete(p.file_url)
+        setLibraryPosts((rows) => rows.map((r) => (r.id === p.id ? { ...r, thumbnail: url } : r)))
+      } catch (e) {
+        failed += 1
+        console.error('[library] 썸네일 만들기 실패', p.id, e)
+        if (url) await deleteUploaded(url)
+      }
+    }
+    setThumbMsg(failed ? `썸네일 ${failed}개를 만들지 못했습니다. 새로고침하면 다시 시도합니다.` : '썸네일을 만들었습니다.')
+  }
 
   async function reloadAll() {
     try {
@@ -241,7 +273,7 @@ export default function AdminPage() {
       let file = { file_url: form.file_url.trim(), file_name: form.file_name.trim(), file_size: form.file_size || 0 }
       if (type === 'library' && pdf) {
         setProgress(0)
-        uploadedUrl = await uploadPdf(pdf, setProgress)
+        uploadedUrl = await uploadBlob(PDF_FOLDER + safePdfName(pdf.name), pdf, 'application/pdf', setProgress)
         file = { file_url: uploadedUrl, file_name: safePdfName(pdf.name), file_size: pdf.size }
       }
       const { collection, addDoc, doc, updateDoc, serverTimestamp } = await import('firebase/firestore')
@@ -257,18 +289,18 @@ export default function AdminPage() {
         status: form.status,
         updated_at: todayStr(),
       }
+      const before = type === 'library' && editingId ? libraryPosts.find((p) => p.id === editingId) : null
       const data = type === 'salon'
         // 링크로 등록한 글은 본문을 비워도 됩니다. 이때는 요약을 본문으로 씁니다.
         ? { ...common, slug: form.slug || slugify(form.title) || `post-${Date.now()}`, content: form.content.trim() || common.summary }
         : type === 'library'
-          ? { ...common, body: form.body.trim(), ...file }
+          // PDF가 바뀌면 자동 썸네일을 비워 두고, 저장한 뒤 새 PDF로 다시 만듭니다(makeThumbs).
+          ? { ...common, thumbnail: isAutoThumb(common.thumbnail) && file.file_url !== before?.file_url ? '' : common.thumbnail, body: form.body.trim(), ...file }
           : common
       if (editingId) {
         await updateDoc(doc(getDb(), target.collection, editingId), data)
-        if (type === 'library') {
-          const before = libraryPosts.find((p) => p.id === editingId)?.file_url
-          if (before && before !== data.file_url) await deleteUploadedPdf(before)
-        }
+        if (before && before.file_url !== data.file_url) await deleteUploaded(before.file_url)
+        if (before && before.thumbnail !== data.thumbnail) await deleteUploaded(before.thumbnail)
         setMsg('수정했습니다.')
       } else {
         const extra = type === 'salon' ? { tags: [], is_home: true, is_pinned: false, views: 0, author: '양성길' } : {}
@@ -281,7 +313,7 @@ export default function AdminPage() {
       await reloadAll()
     } catch (err) {
       setMsg('저장 실패: ' + (err.code || err.message))
-      if (uploadedUrl) await deleteUploadedPdf(uploadedUrl)
+      if (uploadedUrl) await deleteUploaded(uploadedUrl)
     }
     setProgress(null); setBusy(false)
   }
@@ -299,7 +331,7 @@ export default function AdminPage() {
       const target = TYPES.find((t) => t.id === postType)
       const { doc, deleteDoc } = await import('firebase/firestore')
       await deleteDoc(doc(getDb(), target.collection, post.id))
-      if (postType === 'library') await deleteUploadedPdf(post.file_url)
+      if (postType === 'library') { await deleteUploaded(post.file_url); await deleteUploaded(post.thumbnail) }
       setMsg('삭제했습니다.')
       await reloadAll()
     } catch (err) { setMsg('삭제 실패: ' + (err.code || err.message)) }
@@ -349,6 +381,7 @@ export default function AdminPage() {
         </div>
 
         {isLibrary ? <StorageUsage load={loadStorageUsage} refresh={libraryPosts} /> : null}
+        {isLibrary && thumbMsg ? <p role="status" className="form-ok" style={{ marginTop: 12 }}>{thumbMsg}</p> : null}
 
         <form onSubmit={save} className="form" style={{ marginTop: 22 }}>
           <label>{isLibrary ? '외부 링크 (선택)' : '네이버 블로그 글 주소' + (isSalon ? ' (선택)' : '')}
@@ -390,7 +423,7 @@ export default function AdminPage() {
               {ALL_CATEGORIES.map((c) => <option key={c.slug} value={c.slug}>{c.ko} ({c.name})</option>)}
             </select>
           </label>
-          <label>대표 이미지 주소<input name="thumbnail" value={form.thumbnail} onChange={onChange} placeholder="비워 두면 기본 이미지가 표시됩니다" /></label>
+          <label>대표 이미지 주소<input name="thumbnail" value={form.thumbnail} onChange={onChange} placeholder={isLibrary ? '비워 두면 PDF 첫 페이지가 표시됩니다' : '비워 두면 기본 이미지가 표시됩니다'} /></label>
           <label>대표 이미지 파일 올리기<input type="file" accept="image/*" onChange={onThumbFile} /></label>
           {uploading ? <p>이미지 올리는 중…</p> : null}
           {form.thumbnail ? (

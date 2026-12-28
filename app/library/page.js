@@ -15,16 +15,16 @@ function LibraryCard({ post }) {
   const summary = post.summary || (post.body ? post.body.replace(/\s+/g, ' ').slice(0, 140) : '')
   return (
     <Link href={`/library/${post.id}`} className="postcard travelcard">
-      <div className="travelcard__img">
+      <div className="travelcard__thumb travelcard__thumb--doc">
         {post.thumbnail ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={proxiedImageUrl(post.thumbnail)} alt={post.title || ''} loading="lazy" />
         ) : (
-          <div className="travelcard__fallback">자료실</div>
+          <div className="travelcard__thumb--placeholder">자료실</div>
         )}
       </div>
       <div className="travelcard__body">
-        <div className="travelcard__meta">
+        <div className="postcard__meta">
           {post.published_at ? <span>{post.published_at}</span> : null}
           <span className="chip">자료실</span>
           {post.file_url ? <span className="chip">{isUploadedFile(post.file_url) ? 'PDF' : '첨부 파일'}</span> : null}
