@@ -1,11 +1,38 @@
-import { SITE } from '@/lib/site'
+import Link from 'next/link'
 import { getLibraryPosts } from '@/lib/library'
-import TravelCard from '@/components/TravelCard'
+import { proxiedImageUrl } from '@/lib/imageProxy'
 
-export const revalidate = 60
+export const revalidate = 0
+export const dynamic = 'force-dynamic'
 export const metadata = {
   title: '자료실',
-  description: '인싸이트컨설팅(인사이트컨설팅) 양성길 대표가 네이버 블로그에 쓴 글 중에서 좋은 글을 골라 모았습니다.',
+  description: '인싸이트컨설팅(인사이트컨설팅) 양성길 대표의 강의 자료와 글',
+}
+
+function LibraryCard({ post }) {
+  const summary = post.summary || (post.body ? post.body.replace(/\s+/g, ' ').slice(0, 140) : '')
+  return (
+    <Link href={`/library/${post.id}`} className="postcard travelcard">
+      <div className="travelcard__img">
+        {post.thumbnail ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={proxiedImageUrl(post.thumbnail)} alt={post.title || ''} loading="lazy" />
+        ) : (
+          <div className="travelcard__fallback">자료실</div>
+        )}
+      </div>
+      <div className="travelcard__body">
+        <div className="travelcard__meta">
+          {post.published_at ? <span>{post.published_at}</span> : null}
+          <span className="chip">자료실</span>
+          {post.file_url ? <span className="chip">첨부 파일</span> : null}
+        </div>
+        <h3>{post.title}</h3>
+        {summary ? <p>{summary}</p> : null}
+        <span className="travelcard__more">자세히 보기 →</span>
+      </div>
+    </Link>
+  )
 }
 
 export default async function Library() {
@@ -16,10 +43,7 @@ export default async function Library() {
         <div className="container">
           <span className="eyebrow" style={{ color: '#a9c2f5' }}>Library</span>
           <h1>자료실</h1>
-          <p>그동안 네이버 블로그에 쓴 글 중에서 좋은 글을 골라 모았습니다. 카드를 클릭하면 블로그 글로 이동합니다.</p>
-          <div style={{ marginTop: 26 }}>
-            <a href={SITE.blog} target="_blank" rel="noreferrer" className="btn btn--ghost">네이버 블로그 전체 보기 ↗</a>
-          </div>
+          <p>강의 자료와 명함, 인싸이트컨설팅의 글을 모아 둔 공간입니다.</p>
         </div>
       </section>
       <section className="section">
@@ -27,12 +51,11 @@ export default async function Library() {
           {posts.length === 0 ? (
             <div className="notice">
               <span className="badge">준비 중</span>
-              <h3>좋은 글을 하나씩 고르고 있습니다</h3>
-              <p style={{ color: 'var(--muted)', marginTop: 8 }}>블로그 글을 선별해 순차적으로 올릴 예정입니다.</p>
+              <p style={{ marginTop: 14 }}>자료실을 준비 중입니다. 강의 자료와 글을 곧 올리겠습니다.</p>
             </div>
           ) : (
             <div className="grid grid--3">
-              {posts.map((p) => <TravelCard key={p.id} post={p} placeholder="자료실" featuredLabel="추천 글" />)}
+              {posts.map((p) => <LibraryCard key={p.id} post={p} />)}
             </div>
           )}
         </div>
