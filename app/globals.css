@@ -201,10 +201,10 @@ ul { margin: 0; padding: 0; list-style: none; }
 
 /* Footer */
 .footer { background: #0b1638; color:#9fb0d0; padding: 56px 0 28px; }
-.footer__top { display:grid; grid-template-columns: 1.5fr 1fr 1fr 1fr; gap:32px; }
+.footer__top { display:grid; grid-template-columns: 1.9fr 1fr 1fr 1fr 1fr; gap:32px; }
 .footer .brand__ko { color:#fff; }
 .footer .brand__en { color:#7f97c9; }
-.footer__desc { margin-top:14px; font-size:.92rem; max-width:300px; }
+.footer__desc { margin-top:14px; font-size:.92rem; max-width:300px; word-break:keep-all; }
 .footer h4 { color:#fff; font-size:.95rem; margin-bottom:14px; }
 .footer li { margin-bottom:9px; font-size:.92rem; }
 .footer a:hover { color:#cfe0ff; }
@@ -223,6 +223,7 @@ ul { margin: 0; padding: 0; list-style: none; }
   .grid--3 { grid-template-columns: 1fr 1fr; }
   .contact-grid { grid-template-columns:1fr; }
   .footer__top { grid-template-columns: 1fr 1fr; }
+  .footer__top > :first-child { grid-column: 1 / -1; }
 }
 @media (max-width: 640px) {
   .section { padding: 60px 0; }
