@@ -75,6 +75,14 @@ async function deleteUploaded(url) {
   } catch (e) { console.error('[library] 파일 삭제 실패', e) }
 }
 
+// 네이버 블로그 글의 제목·요약·대표 이미지(따로 정하지 않았으면 첫 이미지)를 읽어 옵니다.
+async function readNaverPost(url) {
+  const res = await fetch('/api/link-preview?url=' + encodeURIComponent(url.trim()))
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) throw new Error(data.error || '가져오지 못했습니다.')
+  return data
+}
+
 function todayStr() {
   const d = new Date()
   const p = (n) => String(n).padStart(2, '0')
@@ -144,6 +152,35 @@ export default function AdminPage() {
     todo.forEach((p) => thumbTried.current.add(p.file_url))
     makeThumbs(todo)
   }, [user, libraryPosts])
+
+  // 네이버 글 주소는 있는데 대표 이미지가 없는 글은 블로그 글의 이미지를 자동으로 넣습니다. 이미 등록된 글도 여기서 채웁니다.
+  const naverTried = useRef(new Set())
+  useEffect(() => {
+    if (!user) return
+    const groups = [
+      [TRAVEL_COLLECTION, posts, setPosts],
+      [SALON_COLLECTION, salonPosts, setSalonPosts],
+      ['interview_posts', interviewPosts, setInterviewPosts],
+    ]
+    for (const [collectionName, rows, setRows] of groups) {
+      for (const p of rows) {
+        const key = `${p.id} ${p.naver_url}`
+        if (!p.naver_url || p.thumbnail || naverTried.current.has(key)) continue
+        naverTried.current.add(key)
+        fillNaverThumb(collectionName, p, setRows)
+      }
+    }
+  }, [user, posts, salonPosts, interviewPosts])
+
+  async function fillNaverThumb(collectionName, post, setRows) {
+    try {
+      const { thumbnail } = await readNaverPost(post.naver_url)
+      if (!thumbnail) return
+      const { doc, updateDoc } = await import('firebase/firestore')
+      await updateDoc(doc(getDb(), collectionName, post.id), { thumbnail })
+      setRows((rows) => rows.map((r) => (r.id === post.id ? { ...r, thumbnail } : r)))
+    } catch (e) { console.error('[naver] 대표 이미지 자동 넣기 실패', post.id, e) }
+  }
 
   async function makeThumbs(todo) {
     setThumbMsg('PDF 첫 페이지로 썸네일을 만드는 중입니다. 잠시 이 화면을 열어 두세요.')
@@ -217,9 +254,7 @@ export default function AdminPage() {
     if (!form.naver_url.trim()) { setMsg('먼저 네이버 블로그 글 주소를 입력해 주세요.'); return }
     setFetching(true); setMsg('')
     try {
-      const res = await fetch('/api/link-preview?url=' + encodeURIComponent(form.naver_url.trim()))
-      const data = await res.json()
-      if (!res.ok) throw new Error(data.error || '가져오지 못했습니다.')
+      const data = await readNaverPost(form.naver_url)
       setForm((f) => ({
         ...f,
         title: data.title || f.title,
@@ -276,13 +311,18 @@ export default function AdminPage() {
         uploadedUrl = await uploadBlob(PDF_FOLDER + safePdfName(pdf.name), pdf, 'application/pdf', setProgress)
         file = { file_url: uploadedUrl, file_name: safePdfName(pdf.name), file_size: pdf.size }
       }
+      let thumbnail = form.thumbnail.trim()
+      if (!thumbnail && type !== 'library' && form.naver_url.trim()) {
+        // 이미지를 못 읽어도 글은 저장합니다.
+        thumbnail = await readNaverPost(form.naver_url).then((d) => d.thumbnail || '').catch(() => '')
+      }
       const { collection, addDoc, doc, updateDoc, serverTimestamp } = await import('firebase/firestore')
       const common = {
         title: form.title.trim(),
         naver_url: form.naver_url.trim(),
         summary: form.summary.trim() || (type === 'library' ? form.body.trim().replace(/\s+/g, ' ').slice(0, 140) : ''),
         category: form.category,
-        thumbnail: form.thumbnail.trim(),
+        thumbnail,
         published_at: form.published_at || todayStr(),
         display_order: Number(form.display_order) || 100,
         is_featured: !!form.is_featured,
@@ -423,8 +463,8 @@ export default function AdminPage() {
               {ALL_CATEGORIES.map((c) => <option key={c.slug} value={c.slug}>{c.ko} ({c.name})</option>)}
             </select>
           </label>
-          <label>대표 이미지 주소<input name="thumbnail" value={form.thumbnail} onChange={onChange} placeholder={isLibrary ? '비워 두면 PDF 첫 페이지가 표시됩니다' : '비워 두면 기본 이미지가 표시됩니다'} /></label>
-          <label>대표 이미지 파일 올리기<input type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={onThumbFile} disabled={uploading || busy} /></label>
+          <label>대표 이미지 주소<input name="thumbnail" value={form.thumbnail} onChange={onChange} placeholder={isLibrary ? '비워 두면 PDF 첫 페이지가 표시됩니다' : '비워 두면 블로그 글의 이미지가 자동으로 들어갑니다'} /></label>
+          <label>대표 이미지 파일 올리기 (다른 이미지를 쓰고 싶을 때만)<input type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={onThumbFile} disabled={uploading || busy} /></label>
           {uploading ? <p>이미지 올리는 중…</p> : null}
           {form.thumbnail ? (
             // eslint-disable-next-line @next/next/no-img-element
