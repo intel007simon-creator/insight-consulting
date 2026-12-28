@@ -1,12 +1,12 @@
 import { NextResponse } from 'next/server'
-import { del } from '@vercel/blob'
+import { del, list } from '@vercel/blob'
 import { handleUpload } from '@vercel/blob/client'
 import { ADMIN_UID, getAdminAuth } from '@/lib/firebaseAdmin'
 import { isUploadedFile, PDF_FOLDER, PDF_MAX_BYTES } from '@/lib/libraryFile'
 
 export const runtime = 'nodejs'
 
-// 자료실 PDF 올리기/지우기. 파일은 브라우저에서 Vercel Blob으로 바로 가고(서버 요청 4.5MB 제한을 피함),
+// 자료실 PDF 올리기/지우기/사용량. 파일은 브라우저에서 Vercel Blob으로 바로 가고(서버 요청 4.5MB 제한을 피함),
 // 여기서는 관리자인지 확인한 뒤 PDF 한 건만 올릴 수 있는 임시 토큰을 내줍니다.
 async function denied(request) {
   const adminAuth = getAdminAuth()
@@ -24,6 +24,25 @@ async function denied(request) {
 
 function fail(error, status) {
   return NextResponse.json({ error }, { status })
+}
+
+// 저장소 사용량. Vercel은 저장소 전체 합계를 주지 않아서 파일 목록의 크기를 더합니다.
+export async function GET(request) {
+  const no = await denied(request)
+  if (no) return no
+  try {
+    let bytes = 0
+    let count = 0
+    let cursor
+    do {
+      const page = await list({ cursor, limit: 1000 })
+      for (const b of page.blobs) { bytes += b.size; count += 1 }
+      cursor = page.hasMore ? page.cursor : undefined
+    } while (cursor)
+    return NextResponse.json({ bytes, count })
+  } catch (e) {
+    return fail('저장소 사용량을 읽지 못했습니다: ' + (e.message || String(e)), 500)
+  }
 }
 
 export async function POST(request) {

@@ -252,3 +252,13 @@ ul { margin: 0; padding: 0; list-style: none; }
 .tab.is-active { background: var(--blue-600); border-color: var(--blue-600); color:#fff; }
 .admin-item { display:flex; justify-content:space-between; align-items:center; gap:14px; flex-wrap:wrap; padding:14px 16px; border:1px solid var(--line); border-radius: var(--radius); background:#fff; }
 .btn--sm { padding:7px 14px; font-size:.85rem; }
+
+/* ---------- 어드민 PDF 저장소 사용량 ---------- */
+.storage { margin-top:22px; padding:18px 20px; border:1px solid var(--line); border-radius: var(--radius); background:#fff; }
+.storage__head { display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+.storage p { margin-top:8px; font-size:.88rem; color: var(--muted); }
+.storage a { color: var(--blue-700); font-weight:600; }
+.storage__bar { height:10px; margin-top:12px; border-radius:999px; background: var(--blue-100); overflow:hidden; }
+.storage__bar span { display:block; height:100%; border-radius:999px; background: var(--blue-600); }
+.storage__bar.is-high span { background:#d97706; }
+.storage__bar.is-full span { background:#c0392b; }
