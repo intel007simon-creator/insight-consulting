@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
+import { ADMIN_UID } from '@/lib/adminUid'
 import { getDb, getAuthClient, getStorageClient } from '@/lib/firebase'
 import { ALL_CATEGORIES } from '@/lib/categories'
 import { proxiedImageUrl } from '@/lib/imageProxy'
@@ -20,6 +21,13 @@ const EMPTY_FORM = {
   title: '', body: '', content: '', naver_url: '', summary: '', category: '', thumbnail: '',
   published_at: '', display_order: 100, is_featured: false, status: 'published',
   file_url: '', file_name: '', file_size: 0,
+}
+const LOGIN_ERRORS = {
+  'auth/popup-closed-by-user': '', // 사용자가 창을 닫은 것이라 오류로 보여 주지 않습니다.
+  'auth/cancelled-popup-request': '',
+  'auth/popup-blocked': '브라우저가 구글 로그인 창을 막았습니다. 팝업을 허용한 뒤 다시 눌러 주세요.',
+  'auth/unauthorized-domain': 'Firebase의 승인된 도메인에 이 홈페이지 주소가 없습니다.',
+  'auth/operation-not-allowed': 'Firebase에서 Google 로그인이 아직 켜져 있지 않습니다.',
 }
 const LIBRARY_FILE_API = '/api/admin/library-file'
 
@@ -88,8 +96,8 @@ async function loadInterview() {
 export default function AdminPage() {
   const [user, setUser] = useState(null)
   const [checking, setChecking] = useState(true)
-  const [id, setId] = useState('')
-  const [pw, setPw] = useState('')
+  // 누르는 순간 바로 창을 열어야 Safari가 팝업을 막지 않으므로, 로그인 코드를 미리 불러 둡니다.
+  const [authSdk, setAuthSdk] = useState(null)
   const [loginError, setLoginError] = useState('')
   const [type, setType] = useState('travel')
   const [form, setForm] = useState({ ...EMPTY_FORM, published_at: todayStr() })
@@ -109,8 +117,10 @@ export default function AdminPage() {
   useEffect(() => {
     let unsub = () => {}
     ;(async () => {
-      const { onAuthStateChanged } = await import('firebase/auth')
-      unsub = onAuthStateChanged(getAuthClient(), (u) => { setUser(u); setChecking(false) })
+      const sdk = await import('firebase/auth')
+      setAuthSdk(sdk)
+      // 구글 로그인만 된 상태는 아직 관리자가 아닙니다. 서버 확인을 거친 관리자 계정만 화면을 엽니다.
+      unsub = sdk.onAuthStateChanged(getAuthClient(), (u) => { setUser(u?.uid === ADMIN_UID ? u : null); setChecking(false) })
     })()
     return () => unsub()
   }, [])
@@ -124,20 +134,27 @@ export default function AdminPage() {
     } catch (e) { setMsg('목록을 불러오지 못했습니다: ' + (e.code || e.message)) }
   }
 
-  async function login(e) {
-    e.preventDefault(); setLoginError(''); setBusy(true)
+  async function login() {
+    setLoginError(''); setBusy(true)
+    const auth = getAuthClient()
     try {
-      // 아이디/비밀번호는 Vercel 환경변수(ADMIN_USERNAME / ADMIN_PASSWORD)와 서버에서 대조합니다.
+      const { GoogleAuthProvider, signInWithCustomToken, signInWithPopup } = authSdk
+      const provider = new GoogleAuthProvider()
+      provider.setCustomParameters({ prompt: 'select_account' })
+      const { user: googleUser } = await signInWithPopup(auth, provider)
+      // 등록된 관리자 지메일인지는 서버가 Vercel 환경변수(ADMIN_EMAILS)와 대조합니다.
       const res = await fetch('/api/admin/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username: id.trim(), password: pw }),
+        body: JSON.stringify({ idToken: await googleUser.getIdToken() }),
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || '로그인에 실패했습니다.')
-      const { signInWithCustomToken } = await import('firebase/auth')
-      await signInWithCustomToken(getAuthClient(), data.token)
-    } catch (err) { setLoginError(err.message || '로그인에 실패했습니다.') }
+      await signInWithCustomToken(auth, data.token)
+    } catch (err) {
+      if (auth.currentUser) await authSdk.signOut(auth)
+      setLoginError(LOGIN_ERRORS[err.code] ?? (err.message || '로그인에 실패했습니다.'))
+    }
     setBusy(false)
   }
 
@@ -288,13 +305,9 @@ export default function AdminPage() {
         <div className="container" style={{ maxWidth: 440 }}>
           <span className="eyebrow">Admin</span>
           <h1 style={{ margin: '10px 0 8px' }}>관리자 로그인</h1>
-          <p className="lead" style={{ marginBottom: 28 }}>글 등록을 위해 로그인해 주세요.</p>
-          <form onSubmit={login} className="form">
-            <label>아이디<input value={id} onChange={(e) => setId(e.target.value)} autoComplete="username" required /></label>
-            <label>비밀번호<input type="password" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="current-password" required /></label>
-            {loginError ? <p className="form-error">{loginError}</p> : null}
-            <button className="btn btn--primary" disabled={busy}>{busy ? '로그인 중…' : '로그인'}</button>
-          </form>
+          <p className="lead" style={{ marginBottom: 28 }}>등록된 지메일로 로그인해 주세요.</p>
+          {loginError ? <p className="form-error" style={{ marginBottom: 16 }}>{loginError}</p> : null}
+          <button type="button" className="btn btn--primary" onClick={login} disabled={busy}>{busy ? '로그인 중…' : 'Google 계정으로 로그인'}</button>
         </div>
       </section>
     )
