@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { getLibraryPosts } from '@/lib/library'
+import { proxiedImageUrl } from '@/lib/imageProxy'
 
 export const revalidate = 0
 export const dynamic = 'force-dynamic'
@@ -11,24 +12,24 @@ export const metadata = {
 function LibraryCard({ post }) {
   const summary = post.summary || (post.body ? post.body.replace(/\s+/g, ' ').slice(0, 140) : '')
   return (
-    <Link href={`/library/${post.id}`} className="card tcard">
-      <div className="tcard__media">
+    <Link href={`/library/${post.id}`} className="postcard travelcard">
+      <div className="travelcard__img">
         {post.thumbnail ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={post.thumbnail} alt={post.title || ''} loading="lazy" />
+          <img src={proxiedImageUrl(post.thumbnail)} alt={post.title || ''} loading="lazy" />
         ) : (
-          <div className="tcard__ph" aria-hidden="true">자료실</div>
+          <div className="travelcard__fallback">자료실</div>
         )}
       </div>
-      <div className="tcard__body">
-        <span className="tcard__badge">자료실</span>
-        <h3 className="tcard__title">{post.title}</h3>
-        {summary ? <p className="tcard__summary">{summary}</p> : null}
-        <div className="tcard__meta">
+      <div className="travelcard__body">
+        <div className="travelcard__meta">
           {post.published_at ? <span>{post.published_at}</span> : null}
-          {post.file_url ? <span>첨부 파일</span> : null}
-          <span>자세히 보기 →</span>
+          <span className="chip">자료실</span>
+          {post.file_url ? <span className="chip">첨부 파일</span> : null}
         </div>
+        <h3>{post.title}</h3>
+        {summary ? <p>{summary}</p> : null}
+        <span className="travelcard__more">자세히 보기 →</span>
       </div>
     </Link>
   )
