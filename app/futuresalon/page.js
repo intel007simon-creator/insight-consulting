@@ -19,7 +19,7 @@ export default async function FutureSalon() {
         <div className="container">
           <span className="eyebrow" style={{ color: '#a9c2f5' }}>Future Salon by Simon Yang</span>
           <h1>양성길의 미래살롱</h1>
-          <p>{SITE.slogan}. 미래를 바꿀 기술과 사회 변화를 기록하고 분석하는 지식 아카이브로, 그동안 네이버 블로그에 쓴 글 중에서 좋은 글을 골라 모았습니다. 카드를 클릭하면 블로그 원문으로 이동합니다.</p>
+          <p>{SITE.slogan}미래를 바꿀 기술과 사회 변화를 기록하고 분석하는 지식 아카이브로, 그동안 네이버 블로그에 쓴 글 중에서 좋은 글을 골라 모았습니다. 카드를 클릭하면 블로그 원문으로 이동합니다.</p>
         </div>
       </section>
 
