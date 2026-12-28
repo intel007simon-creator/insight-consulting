@@ -1,5 +1,6 @@
 import { SITE } from '@/lib/site'
 import { getTravelPosts } from '@/lib/travel'
+import { withNaverThumbs } from '@/lib/naverThumb'
 import ShareableCard from '@/components/ShareableCard'
 import TravelCard from '@/components/TravelCard'
 
@@ -10,7 +11,7 @@ export const metadata = {
 }
 
 export default async function Travel() {
-  const posts = await getTravelPosts()
+  const posts = await withNaverThumbs(await getTravelPosts())
   return (
     <>
       <section className="pagehero">

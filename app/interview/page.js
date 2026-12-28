@@ -1,5 +1,6 @@
 import { SITE } from '@/lib/site'
 import { getInterviewPosts } from '@/lib/interview'
+import { withNaverThumbs } from '@/lib/naverThumb'
 import ShareableCard from '@/components/ShareableCard'
 import TravelCard from '@/components/TravelCard'
 
@@ -10,7 +11,7 @@ export const metadata = {
 }
 
 export default async function Interview() {
-  const posts = await getInterviewPosts()
+  const posts = await withNaverThumbs(await getInterviewPosts())
   return (
     <>
       <section className="pagehero">
