@@ -153,7 +153,7 @@ export default function StatsPage() {
                 {Object.entries(TYPE_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
               </select>
             </div>
-            <p className={styles.note}>글 제목을 누르면 그 글의 일자별 조회수가 위에 나옵니다. 네이버로 바로 연결되는 글은 카드를 누른 횟수를 셉니다.</p>
+            <p className={styles.note}>조회가 많은 순서이고, 같으면 최신 글이 먼저 나옵니다. 글 제목을 누르면 그 글의 일자별 조회수가 위에 나옵니다. 네이버로 바로 연결되는 글은 카드를 누른 횟수를 2026년 12월 28일 저녁부터 셉니다.</p>
             {posts.length === 0 ? <p className={styles.note}>공개된 글이 없습니다.</p> : (
               <div className={styles.scroll}>
                 <table className={styles.table}>
