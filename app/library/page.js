@@ -43,7 +43,7 @@ export default async function Library() {
     <>
       <section className="pagehero">
         <div className="container">
-          <span className="eyebrow" style={{ color: '#a9c2f5' }}>Library</span>
+          <span className="eyebrow" style={{ color: '#a9c2f5' }}>Library · Since&nbsp;2004</span>
           <h1>자료실</h1>
           <p>강의 자료와 명함, 인싸이트컨설팅의 글을 모아 둔 공간입니다.</p>
         </div>
