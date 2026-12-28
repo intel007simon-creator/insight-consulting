@@ -25,9 +25,11 @@ export default async function FutureSalon() {
 
       <section className="section">
         <div className="container">
-          <span className="eyebrow">Latest</span>
-          <h2 className="section-title">최근 글</h2>
-          <div className="grid grid--3" style={{ marginTop: 28 }}>
+          <div className="sechead">
+            <div><span className="eyebrow">Latest</span><h2>최신 글</h2></div>
+            <Link href="/search" className="more">검색 →</Link>
+          </div>
+          <div className="grid grid--3">
             {latest.map((p) => <PostCard key={p.id} post={p} />)}
           </div>
         </div>
@@ -58,7 +60,7 @@ export default async function FutureSalon() {
         <div className="container grid grid--3">
           <div className="card"><div className="card__icon">📰</div><h3>Future Insight</h3><p>최근 기술과 뉴스를 짧게 분석하는 칼럼. 무슨 일이 일어났고, 왜 중요하며, 무엇이 바뀌는가.</p></div>
           <div className="card"><div className="card__icon">🔭</div><h3>Future Forecast</h3><p>2030 · 2040 · 2050 — 시간축으로 미래를 전망합니다.</p></div>
-          <div className="card"><div className="card__icon">📚</div><h3>Future Archive</h3><p>과거에 쓴 미래예측을 다시 보고, 적중 여부를 평가합니다.</p></div>
+          <div className="card"><div className="card__icon">🗂️</div><h3>Future Archive</h3><p>과거에 쓴 미래예측을 다시 보고, 적중 여부를 평가합니다.</p></div>
         </div>
       </section>
     </>
