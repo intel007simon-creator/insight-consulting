@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { getCategory } from '@/lib/categories'
+import { getCategory, salonCategoryPath } from '@/lib/categories'
 import { proxiedImageUrl } from '@/lib/imageProxy'
 import PostLink from './PostLink'
 import ShareableCard from './ShareableCard'
@@ -9,7 +9,7 @@ import ShareableCard from './ShareableCard'
 // 한글 슬러그는 복사하면 %EB%.. 로 길게 늘어나므로, 공유 주소에는 짧은 글 ID를 씁니다.
 export default function PostCard({ post }) {
   return (
-    <ShareableCard path={`/futuresalon/${post.category}/${post.id}`} title={post.title}>
+    <ShareableCard path={`/futuresalon/${salonCategoryPath(post.category)}/${post.id}`} title={post.title}>
       <CardLink post={post} />
     </ShareableCard>
   )
@@ -45,5 +45,5 @@ function CardLink({ post }) {
   if (post.naver_url) {
     return <PostLink type="salon" id={post.id} href={post.naver_url}>{body}</PostLink>
   }
-  return <Link href={`/futuresalon/${post.category}/${post.slug}`} className="postcard travelcard">{body}</Link>
+  return <Link href={`/futuresalon/${salonCategoryPath(post.category)}/${post.slug}`} className="postcard travelcard">{body}</Link>
 }

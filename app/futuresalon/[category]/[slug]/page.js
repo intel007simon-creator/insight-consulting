@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { SITE } from '@/lib/site'
-import { getCategory } from '@/lib/categories'
+import { getCategory, salonCategoryPath } from '@/lib/categories'
 import { getPost } from '@/lib/data'
 import { proxiedImageUrl } from '@/lib/imageProxy'
 import { ogImageUrl, shareMetadata } from '@/lib/shareMeta'
@@ -11,7 +11,7 @@ export async function generateMetadata({ params }) {
   const { category, slug } = await params
   const post = await getPost(category, slug)
   if (!post) return { title: '글을 찾을 수 없습니다' }
-  return shareMetadata(post, `/futuresalon/${post.category}/${encodeURIComponent(post.slug)}`)
+  return shareMetadata(post, `/futuresalon/${salonCategoryPath(post.category)}/${encodeURIComponent(post.slug)}`)
 }
 
 export default async function PostPage({ params }) {
@@ -34,7 +34,7 @@ export default async function PostPage({ params }) {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
       <div className="container prose">
         <div style={{ marginBottom: 18 }}>
-          <Link href={`/futuresalon/${post.category}`} style={{ color: 'var(--blue-700)', fontWeight: 600 }}>
+          <Link href={cat ? `/futuresalon/${post.category}` : '/futuresalon'} style={{ color: 'var(--blue-700)', fontWeight: 600 }}>
             ← {cat ? cat.ko : '미래살롱'}
           </Link>
         </div>
@@ -74,7 +74,7 @@ export default async function PostPage({ params }) {
           </div>
         )}
         <div style={{ marginTop: 24 }}>
-          <CopyLinkButton path={`/futuresalon/${post.category}/${post.id}`} />
+          <CopyLinkButton path={`/futuresalon/${salonCategoryPath(post.category)}/${post.id}`} />
         </div>
       </div>
     </article>

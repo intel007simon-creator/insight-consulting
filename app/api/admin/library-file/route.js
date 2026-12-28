@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { del, list } from '@vercel/blob'
 import { handleUpload } from '@vercel/blob/client'
 import { ADMIN_UID, getAdminAuth } from '@/lib/firebaseAdmin'
-import { isUploadedFile, PDF_FOLDER, PDF_MAX_BYTES, THUMB_FOLDER, THUMB_MAX_BYTES } from '@/lib/libraryFile'
+import { IMAGE_FOLDER, IMAGE_MAX_MB, IMAGE_TYPES, isUploadedFile, PDF_FOLDER, PDF_MAX_BYTES, THUMB_FOLDER, THUMB_MAX_BYTES } from '@/lib/libraryFile'
 
 export const runtime = 'nodejs'
 
@@ -55,6 +55,9 @@ export async function POST(request) {
       onBeforeGenerateToken: async (pathname) => {
         if (pathname.startsWith(THUMB_FOLDER) && /\.jpg$/.test(pathname)) {
           return { allowedContentTypes: ['image/jpeg'], maximumSizeInBytes: THUMB_MAX_BYTES, addRandomSuffix: true }
+        }
+        if (pathname.startsWith(IMAGE_FOLDER)) {
+          return { allowedContentTypes: Object.keys(IMAGE_TYPES), maximumSizeInBytes: IMAGE_MAX_MB * 1024 * 1024, addRandomSuffix: true }
         }
         if (!pathname.startsWith(PDF_FOLDER) || !/\.pdf$/i.test(pathname)) throw new Error('PDF 파일만 올릴 수 있습니다.')
         return { allowedContentTypes: ['application/pdf'], maximumSizeInBytes: PDF_MAX_BYTES, addRandomSuffix: true }

@@ -1,6 +1,6 @@
 import Link from 'next/link'
-import { notFound } from 'next/navigation'
-import { getCategory, ALL_CATEGORIES } from '@/lib/categories'
+import { notFound, redirect } from 'next/navigation'
+import { getCategory, NO_CATEGORY } from '@/lib/categories'
 import { getPosts } from '@/lib/data'
 import PostCard from '@/components/PostCard'
 
@@ -13,6 +13,7 @@ export async function generateMetadata({ params }) {
 
 export default async function CategoryPage({ params }) {
   const { category } = await params
+  if (category === NO_CATEGORY) redirect('/futuresalon')
   const cat = getCategory(category)
   if (!cat) notFound()
   const posts = await getPosts({ category })

@@ -1,7 +1,7 @@
 export const revalidate = 60
 import Link from 'next/link'
 import { SITE } from '@/lib/site'
-import { CATEGORY_GROUPS } from '@/lib/categories'
+import { CATEGORY_GROUPS, salonCategoryPath } from '@/lib/categories'
 import { getPosts } from '@/lib/data'
 import PostCard from '@/components/PostCard'
 import BlogIntro from '@/components/BlogIntro'
@@ -152,7 +152,7 @@ export default async function Home() {
             <h2 className="section-title" style={{ marginBottom: 18 }}>미래 전망</h2>
             <div className="record">
               {forecast.map((p) => (
-                <Link key={p.id} href={`/futuresalon/${p.category}/${p.slug}`} className="record__item">
+                <Link key={p.id} href={`/futuresalon/${salonCategoryPath(p.category)}/${p.slug}`} className="record__item">
                   <div className="record__badge">{p.forecastYear || '전망'}</div>
                   <div className="record__body"><strong>{p.title}</strong><p>{p.summary}</p></div>
                 </Link>
@@ -164,7 +164,7 @@ export default async function Home() {
             <h2 className="section-title" style={{ marginBottom: 18 }}>미래 아카이브</h2>
             <div className="record">
               {archive.map((p) => (
-                <Link key={p.id} href={`/futuresalon/${p.category}/${p.slug}`} className="record__item">
+                <Link key={p.id} href={`/futuresalon/${salonCategoryPath(p.category)}/${p.slug}`} className="record__item">
                   <div className="record__badge">{p.archiveVerdict || '재평가'}</div>
                   <div className="record__body"><strong>{p.title}</strong><p>작성 {p.published_at}</p></div>
                 </Link>

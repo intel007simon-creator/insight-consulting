@@ -3,12 +3,12 @@ import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { ADMIN_UID } from '@/lib/adminUid'
 import StorageUsage from '@/components/StorageUsage'
-import { getDb, getAuthClient, getStorageClient } from '@/lib/firebase'
+import { getDb, getAuthClient } from '@/lib/firebase'
 import { ALL_CATEGORIES } from '@/lib/categories'
 import { proxiedImageUrl } from '@/lib/imageProxy'
 import { getAllTravelPostsForAdmin, TRAVEL_COLLECTION } from '@/lib/travel'
 import { getAllLibraryPostsForAdmin, LIBRARY_COLLECTION } from '@/lib/library'
-import { checkPdf, formatFileSize, isAutoThumb, isUploadedFile, PDF_FOLDER, PDF_MAX_MB, safePdfName, THUMB_FOLDER } from '@/lib/libraryFile'
+import { checkPdf, formatFileSize, IMAGE_FOLDER, IMAGE_MAX_MB, IMAGE_TYPES, isAutoThumb, isUploadedFile, PDF_FOLDER, PDF_MAX_MB, safePdfName, THUMB_FOLDER } from '@/lib/libraryFile'
 
 // 홈페이지의 미래살롱(lib/data.js)이 읽는 컬렉션
 const SALON_COLLECTION = 'posts'
@@ -233,16 +233,16 @@ export default function AdminPage() {
 
   async function onThumbFile(e) {
     const file = e.target.files && e.target.files[0]
+    e.target.value = '' // 같은 파일을 다시 골라도 동작하도록 초기화
     if (!file) return
+    const ext = IMAGE_TYPES[file.type]
+    if (!ext) { setMsg('이미지 업로드 실패: JPG·PNG·WebP·GIF 파일만 올릴 수 있습니다.'); return }
+    if (file.size > IMAGE_MAX_MB * 1024 * 1024) { setMsg(`이미지 업로드 실패: ${IMAGE_MAX_MB}MB까지 올릴 수 있습니다.`); return }
     setUploading(true); setMsg('')
     try {
-      const { ref, uploadBytes, getDownloadURL } = await import('firebase/storage')
-      const safe = file.name.replace(/[^a-zA-Z0-9._-]/g, '_')
-      const r = ref(getStorageClient(), `post-thumbnails/${Date.now()}-${safe}`)
-      await uploadBytes(r, file, { contentType: file.type })
-      const url = await getDownloadURL(r)
+      const url = await uploadBlob(`${IMAGE_FOLDER}${Date.now()}.${ext}`, file, file.type)
       setForm((f) => ({ ...f, thumbnail: url }))
-      setMsg('이미지를 올렸습니다.')
+      setMsg('이미지를 올렸습니다. 아래 저장 버튼을 눌러야 글에 반영됩니다.')
     } catch (err) { setMsg('이미지 업로드 실패: ' + (err.code || err.message)) }
     setUploading(false)
   }
@@ -370,7 +370,7 @@ export default function AdminPage() {
         <p className="lead" style={{ margin: '14px 0 26px' }}>
           {isLibrary
             ? '자료실 글을 제목과 본문으로 직접 써서 게시합니다. PDF는 컴퓨터에서 골라 바로 올릴 수 있습니다.'
-            : '네이버 블로그 글 주소를 붙여넣고 ‘네이버에서 가져오기’를 누르면 제목·요약·대표 이미지가 자동으로 채워집니다. 미래살롱은 분류를 꼭 골라 주세요.'}
+            : '네이버 블로그 글 주소를 붙여넣고 ‘네이버에서 가져오기’를 누르면 제목·요약·대표 이미지가 자동으로 채워집니다.'}
         </p>
 
         <div className="tabs" role="tablist" aria-label="글 종류">
@@ -417,14 +417,14 @@ export default function AdminPage() {
               ) : null}
             </>
           ) : null}
-          <label>분류{isSalon ? '' : ' (선택)'}
-            <select name="category" value={form.category} onChange={onChange} required={isSalon}>
-              <option value="">선택 안 함</option>
+          <label>분류 (선택)
+            <select name="category" value={form.category} onChange={onChange}>
+              <option value="">선택 안 함 (여러 분야에 걸친 글)</option>
               {ALL_CATEGORIES.map((c) => <option key={c.slug} value={c.slug}>{c.ko} ({c.name})</option>)}
             </select>
           </label>
           <label>대표 이미지 주소<input name="thumbnail" value={form.thumbnail} onChange={onChange} placeholder={isLibrary ? '비워 두면 PDF 첫 페이지가 표시됩니다' : '비워 두면 기본 이미지가 표시됩니다'} /></label>
-          <label>대표 이미지 파일 올리기<input type="file" accept="image/*" onChange={onThumbFile} /></label>
+          <label>대표 이미지 파일 올리기<input type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={onThumbFile} disabled={uploading || busy} /></label>
           {uploading ? <p>이미지 올리는 중…</p> : null}
           {form.thumbnail ? (
             // eslint-disable-next-line @next/next/no-img-element
@@ -445,7 +445,7 @@ export default function AdminPage() {
           </div>
           {msg ? <p className={msg.includes('실패') || msg.includes('입력') ? 'form-error' : 'form-ok'}>{msg}</p> : null}
           <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-            <button className="btn btn--primary" disabled={busy}>{progress !== null && progress < 100 ? `PDF 올리는 중… ${progress}%` : busy ? '저장 중…' : editingId ? '수정 저장' : '등록하기'}</button>
+            <button className="btn btn--primary" disabled={busy || uploading}>{uploading ? '이미지 올리는 중…' : progress !== null && progress < 100 ? `PDF 올리는 중… ${progress}%` : busy ? '저장 중…' : editingId ? '수정 저장' : '등록하기'}</button>
             {editingId ? <button type="button" className="btn btn--outline" onClick={() => chooseType(type)}>수정 취소</button> : null}
           </div>
           {isLibrary ? <p style={{ color: '#667', fontSize: 14 }}>등록하면 <Link href="/library">자료실</Link>에 바로 게시되고, 카드를 클릭하면 본문 상세 페이지가 열립니다.</p> : null}
