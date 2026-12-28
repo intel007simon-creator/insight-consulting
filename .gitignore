@@ -11,3 +11,4 @@ next-env.d.ts
 /_legacy
 /_to_delete
 *.tgz
+/public/pdfjs
