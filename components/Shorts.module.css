@@ -1,0 +1,24 @@
+.grid { display:grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap:24px 20px; align-items:start; }
+.card { display:block; width:100%; color:inherit; padding:0; border:0; background:none; font:inherit; text-align:left; cursor:pointer; }
+.thumb { position:relative; display:block; aspect-ratio: 9 / 16; border-radius: var(--radius); overflow:hidden; background: var(--navy); box-shadow: var(--shadow-sm); transition: transform .16s, box-shadow .16s; }
+.card:hover .thumb { transform: translateY(-3px); box-shadow: var(--shadow-md); }
+.card:focus-visible { outline:3px solid var(--blue-500); outline-offset:4px; border-radius: var(--radius); }
+.thumb img { width:100%; height:100%; object-fit:cover; }
+.noImage { display:grid; place-items:start center; height:100%; padding-top:24%; color:#fff; font-weight:700; background: linear-gradient(160deg, var(--blue-600), var(--navy)); }
+.play { position:absolute; top:50%; left:50%; width:54px; height:54px; transform:translate(-50%,-50%); border-radius:50%; background:rgba(15,23,42,.62); }
+.play::after { content:''; position:absolute; top:50%; left:54%; transform:translate(-50%,-50%); border-style:solid; border-width:10px 0 10px 16px; border-color:transparent transparent transparent #fff; }
+.title { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; margin-top:12px; color: var(--ink); font-weight:600; font-size:1rem; line-height:1.45; word-break:keep-all; overflow-wrap:anywhere; }
+.source { display:block; margin-top:4px; color: var(--muted); font-size:.86rem; }
+
+.dialog { margin:auto; padding:0; border:0; background:none; max-width:none; max-height:none; }
+.dialog::backdrop { background:rgba(8,14,32,.86); }
+.player { width: min(92vw, 420px, calc((100dvh - 96px) * 9 / 16)); }
+.player iframe { display:block; width:100%; aspect-ratio: 9 / 16; border:0; border-radius: var(--radius); background:#000; }
+/* 인스타그램 재생창은 영상 위아래에 계정 이름과 버튼이 붙어 더 깁니다. */
+.player iframe.instagram { aspect-ratio:auto; height: min(80dvh, 820px); background:#fff; }
+.actions { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-top:10px; color:#fff; font-size:.95rem; font-weight:600; }
+.actions a, .actions button { padding:10px 8px; min-height:44px; }
+.actions button { border:0; background:none; color:inherit; font:inherit; cursor:pointer; }
+
+@media (max-width: 900px) { .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap:20px 14px; } }

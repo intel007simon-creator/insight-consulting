@@ -33,6 +33,7 @@ export default function Footer() {
               <li><Link href="/search">검색</Link></li>
               <li><Link href="/library">자료실</Link></li>
               <li><Link href="/interview">인터뷰</Link></li>
+              <li><Link href="/shorts">쇼츠 모음</Link></li>
             </ul>
           </div>
           <div>
