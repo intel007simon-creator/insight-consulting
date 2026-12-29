@@ -2,6 +2,7 @@ import './globals.css'
 import { SITE } from '@/lib/site'
 import Navbar from '@/components/Navbar'
 import Footer from '@/components/Footer'
+import InstallAppBanner from '@/components/InstallAppBanner'
 import { CAPTURE_INSTALL_PROMPT } from '@/lib/installApp'
 import { Analytics } from '@vercel/analytics/next'
 
@@ -65,6 +66,7 @@ export default function RootLayout({ children }) {
         <Navbar />
         <main>{children}</main>
         <Footer />
+        <InstallAppBanner />
         <Analytics />
       </body>
     </html>
