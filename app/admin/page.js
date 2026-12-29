@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { ADMIN_UID } from '@/lib/adminUid'
+import ShortsAdmin from '@/components/ShortsAdmin'
 import StorageUsage from '@/components/StorageUsage'
 import { getDb, getAuthClient } from '@/lib/firebase'
 import { ALL_CATEGORIES } from '@/lib/categories'
@@ -19,6 +20,8 @@ const TYPES = [
   { id: 'interview', label: '인터뷰', collection: 'interview_posts' },
   { id: 'library', label: '자료실', collection: LIBRARY_COLLECTION },
 ]
+// 쇼츠는 제목과 영상 주소만 받으므로 아래 글 양식 대신 전용 화면(ShortsAdmin)을 씁니다.
+const SHORTS_TAB = { id: 'shorts', label: '쇼츠 모음' }
 const EMPTY_FORM = {
   title: '', body: '', content: '', naver_url: '', summary: '', category: '', thumbnail: '',
   published_at: '', display_order: 100, is_featured: false, status: 'published',
@@ -394,6 +397,7 @@ export default function AdminPage() {
 
   const isSalon = type === 'salon'
   const isLibrary = type === 'library'
+  const isShorts = type === SHORTS_TAB.id
   const listPosts = listTab === 'salon' ? salonPosts : listTab === 'interview' ? interviewPosts : listTab === 'library' ? libraryPosts : posts
 
   return (
@@ -407,18 +411,21 @@ export default function AdminPage() {
           <button className="btn btn--outline" onClick={logout}>로그아웃</button>
         </div>
         <p className="lead" style={{ margin: '14px 0 26px' }}>
-          {isLibrary
+          {isShorts
+            ? '제목을 쓰고 영상 주소를 붙여넣으면 끝입니다. 유튜브, 인스타그램, 페이스북, 네이버 클립 주소를 넣을 수 있습니다.'
+            : isLibrary
             ? '자료실 글을 제목과 본문으로 직접 써서 게시합니다. PDF는 컴퓨터에서 골라 바로 올릴 수 있습니다.'
             : '네이버 블로그 글 주소를 붙여넣고 ‘네이버에서 가져오기’를 누르면 제목·요약·대표 이미지가 자동으로 채워집니다.'}
         </p>
 
         <div className="tabs" role="tablist" aria-label="글 종류">
-          {TYPES.map((t) => (
+          {[...TYPES, SHORTS_TAB].map((t) => (
             <button key={t.id} type="button" role="tab" aria-selected={type === t.id}
               className={type === t.id ? 'tab is-active' : 'tab'} onClick={() => chooseType(t.id)}>{t.label}</button>
           ))}
         </div>
 
+        {isShorts ? <ShortsAdmin getHeaders={adminHeaders} /> : <>
         {isLibrary ? <StorageUsage load={loadStorageUsage} refresh={libraryPosts} /> : null}
         {isLibrary && thumbMsg ? <p role="status" className="form-ok" style={{ marginTop: 12 }}>{thumbMsg}</p> : null}
 
@@ -516,6 +523,7 @@ export default function AdminPage() {
             </div>
           ))}
         </div>
+        </>}
       </div>
     </section>
   )
