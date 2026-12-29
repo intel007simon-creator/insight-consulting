@@ -2,13 +2,16 @@
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { ADMIN_UID } from '@/lib/adminUid'
+import PasskeySettings from '@/components/PasskeySettings'
 import ShortsAdmin from '@/components/ShortsAdmin'
 import StorageUsage from '@/components/StorageUsage'
 import { getDb, getAuthClient } from '@/lib/firebase'
 import { ALL_CATEGORIES } from '@/lib/categories'
+import { SITE } from '@/lib/site'
 import { proxiedImageUrl } from '@/lib/imageProxy'
 import { getAllTravelPostsForAdmin, TRAVEL_COLLECTION } from '@/lib/travel'
 import { getAllLibraryPostsForAdmin, LIBRARY_COLLECTION } from '@/lib/library'
+import { hasPasskeyHere, loginWithPasskey, passkeySupported, prepareLogin } from '@/lib/passkeyClient'
 import { newestFirst } from '@/lib/newestFirst'
 import { checkPdf, formatFileSize, IMAGE_FOLDER, IMAGE_MAX_MB, IMAGE_TYPES, isAutoThumb, isUploadedFile, PDF_FOLDER, PDF_MAX_MB, safePdfName, THUMB_FOLDER } from '@/lib/libraryFile'
 
@@ -132,13 +135,19 @@ export default function AdminPage() {
   const [progress, setProgress] = useState(null)
   const [thumbMsg, setThumbMsg] = useState('')
 
+  const autoTried = useRef(false)
+
   useEffect(() => {
     let unsub = () => {}
     ;(async () => {
       const sdk = await import('firebase/auth')
       setAuthSdk(sdk)
       // 구글 로그인만 된 상태는 아직 관리자가 아닙니다. 서버 확인을 거친 관리자 계정만 화면을 엽니다.
-      unsub = sdk.onAuthStateChanged(getAuthClient(), (u) => { setUser(u?.uid === ADMIN_UID ? u : null); setChecking(false) })
+      unsub = sdk.onAuthStateChanged(getAuthClient(), (u) => {
+        const admin = u?.uid === ADMIN_UID
+        if (admin) autoTried.current = true // 로그아웃하자마자 얼굴 인식이 다시 뜨지 않게 합니다.
+        setUser(admin ? u : null); setChecking(false)
+      })
     })()
     return () => unsub()
   }, [])
@@ -212,6 +221,29 @@ export default function AdminPage() {
       setPosts(t); setSalonPosts(s); setInterviewPosts(i); setLibraryPosts(l)
     } catch (e) { setMsg('목록을 불러오지 못했습니다: ' + (e.code || e.message)) }
   }
+
+  async function passkeyLogin(sdk, { quiet = false } = {}) {
+    setLoginError(''); setBusy(true)
+    try {
+      const token = await loginWithPasskey()
+      if (token) await sdk.signInWithCustomToken(getAuthClient(), token)
+      else if (!quiet) setLoginError('얼굴 인식이 끝나지 않았습니다. 아직 등록하지 않으셨다면 아래 방법으로 먼저 로그인해 주세요.')
+    } catch (err) {
+      // 화면을 열자마자 저절로 시도한 것이면 조용히 버튼만 보여 줍니다.
+      if (!quiet) setLoginError(err.message || '얼굴 인식으로 로그인하지 못했습니다.')
+    }
+    setBusy(false)
+  }
+
+  // 로그인 화면이 열리면 얼굴 인식을 준비하고, 이 기기에서 써 본 적이 있으면 바로 띄웁니다.
+  useEffect(() => {
+    if (checking || user || !passkeySupported()) return
+    prepareLogin().catch(() => {})
+    if (autoTried.current || !hasPasskeyHere()) return
+    autoTried.current = true
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- 로그인 진행 상태를 버튼에 보여 줍니다.
+    passkeyLogin(authSdk, { quiet: true })
+  }, [checking, user, authSdk])
 
   async function login() {
     setLoginError(''); setBusy(true)
@@ -382,14 +414,33 @@ export default function AdminPage() {
   if (checking) return <section className="section"><div className="container"><p>확인 중…</p></div></section>
 
   if (!user) {
+    // 아이폰·아이패드에 설치한 앱에서는 구글 로그인 창이 결과를 돌려주지 못해 '로그인 중…'에서 멈춥니다.
+    const googleBlocked = window.navigator.standalone === true
+    const canPasskey = passkeySupported()
     return (
       <section className="section">
         <div className="container" style={{ maxWidth: 440 }}>
           <span className="eyebrow">Admin</span>
           <h1 style={{ margin: '10px 0 8px' }}>관리자 로그인</h1>
-          <p className="lead" style={{ marginBottom: 28 }}>등록된 지메일로 로그인해 주세요.</p>
+          <p className="lead" style={{ marginBottom: 28 }}>
+            {canPasskey ? '얼굴이나 지문으로 바로 들어오세요.' : '등록된 지메일로 로그인해 주세요.'}
+          </p>
           {loginError ? <p className="form-error" style={{ marginBottom: 16 }}>{loginError}</p> : null}
-          <button type="button" className="btn btn--primary" onClick={login} disabled={busy}>{busy ? '로그인 중…' : 'Google 계정으로 로그인'}</button>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
+            {canPasskey ? (
+              <button type="button" className="btn btn--primary" onClick={() => passkeyLogin(authSdk)} disabled={busy}>{busy ? '로그인 중…' : '얼굴 인식으로 로그인'}</button>
+            ) : null}
+            {googleBlocked ? null : (
+              <button type="button" className={canPasskey ? 'btn btn--outline' : 'btn btn--primary'} onClick={login} disabled={busy}>Google 계정으로 로그인</button>
+            )}
+          </div>
+          {googleBlocked ? (
+            <p style={{ marginTop: 24 }}>
+              얼굴 인식을 아직 등록하지 않으셨나요? 설치한 앱 안에서는 구글 로그인이 되지 않습니다.{' '}
+              <a href={`x-safari-${SITE.domain}/admin`} style={{ color: 'var(--blue-700)', textDecoration: 'underline' }}>Safari로 관리자 화면을 열어</a>{' '}
+              구글로 한 번 로그인하고 ‘얼굴 인식 등록하기’를 누르세요. 링크가 열리지 않으면 Safari 주소창에 {new URL(SITE.domain).host}/admin 을 입력하세요.
+            </p>
+          ) : canPasskey ? <p style={{ marginTop: 24 }}>처음이시면 구글로 한 번 로그인한 뒤 얼굴 인식을 등록하세요.</p> : null}
         </div>
       </section>
     )
@@ -410,6 +461,7 @@ export default function AdminPage() {
           </div>
           <button className="btn btn--outline" onClick={logout}>로그아웃</button>
         </div>
+        <PasskeySettings getHeaders={adminHeaders} />
         <p className="lead" style={{ margin: '14px 0 26px' }}>
           {isShorts
             ? '제목을 쓰고 영상 주소를 붙여넣으면 끝입니다. 유튜브, 인스타그램, 페이스북, 네이버 클립 주소를 넣을 수 있습니다.'

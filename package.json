@@ -11,6 +11,8 @@
     "lint": "eslint"
   },
   "dependencies": {
+    "@simplewebauthn/browser": "^14.2.0",
+    "@simplewebauthn/server": "^14.2.1",
     "@vercel/analytics": "^2.0.1",
     "@vercel/blob": "^3.0.1",
     "firebase": "^12.17.1",
