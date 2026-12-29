@@ -8,6 +8,7 @@ import { ALL_CATEGORIES } from '@/lib/categories'
 import { proxiedImageUrl } from '@/lib/imageProxy'
 import { getAllTravelPostsForAdmin, TRAVEL_COLLECTION } from '@/lib/travel'
 import { getAllLibraryPostsForAdmin, LIBRARY_COLLECTION } from '@/lib/library'
+import { newestFirst } from '@/lib/newestFirst'
 import { checkPdf, formatFileSize, IMAGE_FOLDER, IMAGE_MAX_MB, IMAGE_TYPES, isAutoThumb, isUploadedFile, PDF_FOLDER, PDF_MAX_MB, safePdfName, THUMB_FOLDER } from '@/lib/libraryFile'
 
 // 홈페이지의 미래살롱(lib/data.js)이 읽는 컬렉션
@@ -97,15 +98,13 @@ function slugify(s) {
 async function loadSalon() {
   const { collection, getDocs } = await import('firebase/firestore')
   const snap = await getDocs(collection(getDb(), SALON_COLLECTION))
-  return snap.docs.map((d) => ({ id: d.id, ...d.data() }))
-    .sort((a, b) => String(b.published_at || '').localeCompare(String(a.published_at || '')))
+  return newestFirst(snap.docs.map((d) => ({ id: d.id, ...d.data() })), SALON_COLLECTION)
 }
 
 async function loadInterview() {
   const { collection, getDocs } = await import('firebase/firestore')
   const snap = await getDocs(collection(getDb(), 'interview_posts'))
-  return snap.docs.map((d) => ({ id: d.id, ...d.data() }))
-    .sort((a, b) => String(b.published_at || '').localeCompare(String(a.published_at || '')))
+  return newestFirst(snap.docs.map((d) => ({ id: d.id, ...d.data() })), 'interview_posts')
 }
 
 export default function AdminPage() {
@@ -472,7 +471,7 @@ export default function AdminPage() {
           ) : null}
           <div className="form-row">
             <label>게시일<input type="date" name="published_at" value={form.published_at} onChange={onChange} /></label>
-            <label>정렬 순서<input type="number" name="display_order" value={form.display_order} onChange={onChange} /></label>
+            {isSalon ? <label>첫 화면 대표글 순서 (작은 숫자가 앞)<input type="number" name="display_order" value={form.display_order} onChange={onChange} /></label> : null}
           </div>
           <div className="form-row">
             <label className="check"><input type="checkbox" name="is_featured" checked={!!form.is_featured} onChange={onChange} /> 대표 글로 표시</label>
