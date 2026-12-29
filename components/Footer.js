@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { SITE, PARTNERS } from '@/lib/site'
+import InstallAppButton from '@/components/InstallAppButton'
 import VisitorCounter from '@/components/VisitorCounter'
 
 export default function Footer() {
@@ -16,6 +17,7 @@ export default function Footer() {
               </span>
             </div>
             <p className="footer__desc">{SITE.company}(인사이트컨설팅) 대표 {SITE.ceo} · Since 2005<br />{SITE.brandEn}<br />{SITE.slogan}</p>
+            <InstallAppButton className="footer__install" />
           </div>
           <div>
             <h4>회사</h4>
