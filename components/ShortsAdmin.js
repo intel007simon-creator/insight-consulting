@@ -3,12 +3,12 @@ import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 
 // 어드민의 '쇼츠 모음' 탭. 제목과 주소만 받고 이미지는 서버가 읽어 옵니다.
-export default function ShortsAdmin({ getHeaders }) {
+export default function ShortsAdmin({ getHeaders, draft }) {
   const [shorts, setShorts] = useState(null)
-  const [url, setUrl] = useState('')
-  const [title, setTitle] = useState('')
+  const [url, setUrl] = useState(draft?.url || '')
+  const [title, setTitle] = useState(draft?.title || '')
   const [busy, setBusy] = useState(false)
-  const [msg, setMsg] = useState(null)
+  const [msg, setMsg] = useState(draft ? { text: '영상 주소라서 쇼츠 모음으로 옮겼습니다. 제목을 확인하고 ‘등록하기’를 눌러 주세요.' } : null)
 
   const call = useCallback(async (method, body) => {
     const res = await fetch('/api/admin/shorts', {
