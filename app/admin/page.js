@@ -13,6 +13,7 @@ import { getAllTravelPostsForAdmin, TRAVEL_COLLECTION } from '@/lib/travel'
 import { getAllLibraryPostsForAdmin, LIBRARY_COLLECTION } from '@/lib/library'
 import { hasPasskeyHere, loginWithPasskey, passkeySupported, prepareLogin } from '@/lib/passkeyClient'
 import { newestFirst } from '@/lib/newestFirst'
+import { isVideoLink } from '@/lib/shortsLink'
 import { checkPdf, formatFileSize, IMAGE_FOLDER, IMAGE_MAX_MB, IMAGE_TYPES, isAutoThumb, isUploadedFile, PDF_FOLDER, PDF_MAX_MB, safePdfName, THUMB_FOLDER } from '@/lib/libraryFile'
 
 // 홈페이지의 미래살롱(lib/data.js)이 읽는 컬렉션
@@ -125,6 +126,7 @@ export default function AdminPage() {
   const [salonPosts, setSalonPosts] = useState([])
   const [interviewPosts, setInterviewPosts] = useState([])
   const [libraryPosts, setLibraryPosts] = useState([])
+  const [shortsDraft, setShortsDraft] = useState(null)
   const [listTab, setListTab] = useState('travel')
   const [editingId, setEditingId] = useState(null)
   const [msg, setMsg] = useState('')
@@ -275,8 +277,21 @@ export default function AdminPage() {
   }
 
   function chooseType(next) {
-    setType(next); setListTab(next); setEditingId(null); setPdf(null)
+    setType(next); setListTab(next); setEditingId(null); setPdf(null); setShortsDraft(null)
     setForm({ ...EMPTY_FORM, published_at: todayStr() }); setMsg('')
+  }
+
+  // 세계여행·미래살롱·인터뷰에 영상 주소를 넣으면 쇼츠 모음으로 옮겨 줍니다. 자료실의 외부 링크는 영상이어도 됩니다.
+  function moveToShorts(url) {
+    if (type === 'library' || !isVideoLink(url)) return false
+    const { title } = form
+    chooseType(SHORTS_TAB.id)
+    setShortsDraft({ title, url: url.trim() })
+    return true
+  }
+
+  function onPasteUrl(e) {
+    if (moveToShorts(e.clipboardData.getData('text'))) e.preventDefault()
   }
 
   function onChange(e) {
@@ -285,6 +300,7 @@ export default function AdminPage() {
   }
 
   async function fetchFromNaver() {
+    if (moveToShorts(form.naver_url)) return
     if (!form.naver_url.trim()) { setMsg('먼저 네이버 블로그 글 주소를 입력해 주세요.'); return }
     setFetching(true); setMsg('')
     try {
@@ -332,7 +348,9 @@ export default function AdminPage() {
   }
 
   async function save(e) {
-    e.preventDefault(); setBusy(true); setMsg('')
+    e.preventDefault()
+    if (moveToShorts(form.naver_url)) return
+    setBusy(true); setMsg('')
     let uploadedUrl = ''
     try {
       const target = TYPES.find((t) => t.id === type)
@@ -477,13 +495,13 @@ export default function AdminPage() {
           ))}
         </div>
 
-        {isShorts ? <ShortsAdmin getHeaders={adminHeaders} /> : <>
+        {isShorts ? <ShortsAdmin key={shortsDraft?.url} getHeaders={adminHeaders} draft={shortsDraft} /> : <>
         {isLibrary ? <StorageUsage load={loadStorageUsage} refresh={libraryPosts} /> : null}
         {isLibrary && thumbMsg ? <p role="status" className="form-ok" style={{ marginTop: 12 }}>{thumbMsg}</p> : null}
 
         <form onSubmit={save} className="form" style={{ marginTop: 22 }}>
           <label>{isLibrary ? '외부 링크 (선택)' : '네이버 블로그 글 주소' + (isSalon ? ' (선택)' : '')}
-            <input name="naver_url" value={form.naver_url} onChange={onChange} placeholder="https://blog.naver.com/..." required={!isSalon && !isLibrary} />
+            <input name="naver_url" value={form.naver_url} onChange={onChange} onPaste={onPasteUrl} placeholder="https://blog.naver.com/..." required={!isSalon && !isLibrary} />
           </label>
           {!isLibrary ? (
             <button type="button" className="btn btn--outline" onClick={fetchFromNaver} disabled={fetching} style={{ justifySelf: 'start' }}>
