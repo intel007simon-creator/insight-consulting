@@ -2,6 +2,7 @@ import './globals.css'
 import { SITE } from '@/lib/site'
 import Navbar from '@/components/Navbar'
 import Footer from '@/components/Footer'
+import { CAPTURE_INSTALL_PROMPT } from '@/lib/installApp'
 import { Analytics } from '@vercel/analytics/next'
 
 const SITE_TITLE = `${SITE.ceo} | ${SITE.company} 대표 · AI 미래기술 강의 · 양성길의 세계여행`
@@ -20,12 +21,15 @@ export const metadata = {
   },
   twitter: { card: 'summary_large_image', title: SITE_TITLE, description: SITE_DESC, images: ['/og-image.png'] },
   robots: { index: true, follow: true },
+  appleWebApp: { capable: true, title: SITE.appName, statusBarStyle: 'default' },
   // 네이버 서치어드바이저·구글 서치콘솔 소유확인 코드는 Vercel 환경변수로 넣습니다.
   verification: {
     google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION || undefined,
     other: { 'naver-site-verification': process.env.NEXT_PUBLIC_NAVER_SITE_VERIFICATION || 'f2dcfc79dbe6035b98ebe9595ad2fa9a46b18581' },
   },
 }
+
+export const viewport = { themeColor: '#ffffff' }
 
 const SAME_AS = [SITE.blog, SITE.youtube, SITE.instagram, SITE.facebook, SITE.linkedin]
 const jsonLd = {
@@ -54,6 +58,7 @@ export default function RootLayout({ children }) {
         <link rel="preconnect" href="https://cdn.jsdelivr.net" />
         <link rel="stylesheet" as="style" crossOrigin="anonymous"
           href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css" />
+        <script dangerouslySetInnerHTML={{ __html: CAPTURE_INSTALL_PROMPT }} />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
       </head>
       <body>

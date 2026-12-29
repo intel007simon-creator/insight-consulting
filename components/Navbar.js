@@ -3,6 +3,7 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { SITE, NAV } from '@/lib/site'
+import InstallAppButton from '@/components/InstallAppButton'
 
 export default function Navbar() {
   const [open, setOpen] = useState(false)
@@ -31,6 +32,7 @@ export default function Navbar() {
           ))}
           <Link href="/travel" onClick={close} className={isActive('/travel') ? 'active' : undefined}>양성길의세계여행</Link>
           <Link href="/profile#contact" className="btn btn--primary nav__cta" onClick={close}>강의 문의</Link>
+          <InstallAppButton className="nav__install" />
         </nav>
 
         <button className="nav__toggle" aria-label="메뉴" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
