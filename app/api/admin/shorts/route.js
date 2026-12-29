@@ -5,6 +5,7 @@ import { parseShort } from '@/lib/shortsLink'
 
 export const runtime = 'nodejs'
 
+const refresh = (id) => { revalidatePath('/shorts'); revalidatePath(`/shorts/${id}`) }
 const fail = (error, status) => Response.json({ error }, { status })
 
 // 관리자만 부를 수 있고, 오류는 어드민 화면에 그대로 보여 줄 문장으로 돌려줍니다.
@@ -25,7 +26,7 @@ export const POST = adminOnly(async (request) => {
   const link = parseShort(url)
   if (!link) return fail('영상 주소가 아닙니다. 유튜브, 인스타그램, 페이스북, 네이버 클립에서 영상 하나의 주소를 복사해 붙여넣어 주세요.', 400)
   const saved = await saveShort(link, String(title || '').trim().slice(0, 200))
-  revalidatePath('/shorts')
+  refresh(saved.id)
   return Response.json(saved)
 })
 
@@ -33,6 +34,6 @@ export const DELETE = adminOnly(async (request) => {
   const { id } = await request.json().catch(() => ({}))
   if (!/^[0-9a-f]{20}$/.test(id || '')) return fail('쇼츠를 찾을 수 없습니다.', 400)
   await deleteShort(id)
-  revalidatePath('/shorts')
+  refresh(id)
   return Response.json({ ok: true })
 })
