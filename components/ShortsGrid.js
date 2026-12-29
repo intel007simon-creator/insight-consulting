@@ -1,21 +1,16 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
-import { proxiedImageUrl } from '@/lib/imageProxy'
 import { parseShort } from '@/lib/shortsLink'
+import CopyLinkButton from './CopyLinkButton'
+import ShortPlayer from './ShortPlayer'
+import ShortThumb from './ShortThumb'
 import styles from './Shorts.module.css'
 
 function CardBody({ short, link }) {
   return (
     <>
-      <span className={styles.thumb}>
-        {short.thumbnail ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={proxiedImageUrl(short.thumbnail)} alt="" loading="lazy" />
-        ) : <span className={styles.noImage}>{link.label}</span>}
-        <span className={styles.play} aria-hidden="true" />
-      </span>
+      <ShortThumb thumbnail={short.thumbnail} label={link.label} />
       <span className={styles.title}>{short.title}</span>
-      <span className={styles.source}>{link.label}{link.embed ? '' : '에서 보기 ↗'}</span>
     </>
   )
 }
@@ -34,14 +29,22 @@ export default function ShortsGrid({ shorts }) {
         {shorts.map((short) => {
           const link = parseShort(short.url)
           if (!link) return null
-          return link.embed ? (
-            <button key={short.id} type="button" className={styles.card} onClick={() => setPlaying({ ...link, title: short.title })}>
-              <CardBody short={short} link={link} />
-            </button>
-          ) : (
-            <a key={short.id} className={styles.card} href={link.url} target="_blank" rel="noreferrer">
-              <CardBody short={short} link={link} />
-            </a>
+          return (
+            <div key={short.id}>
+              {link.embed ? (
+                <button type="button" className={styles.card} onClick={() => setPlaying({ ...link, title: short.title })}>
+                  <CardBody short={short} link={link} />
+                </button>
+              ) : (
+                <a className={styles.card} href={link.url} target="_blank" rel="noreferrer">
+                  <CardBody short={short} link={link} />
+                </a>
+              )}
+              <div className={styles.meta}>
+                <span>{link.label}{link.embed ? '' : '에서 보기 ↗'}</span>
+                <CopyLinkButton path={`/shorts/${short.id}`} title={short.title} className={styles.copy} />
+              </div>
+            </div>
           )
         })}
       </div>
@@ -49,12 +52,7 @@ export default function ShortsGrid({ shorts }) {
         <dialog ref={dialog} className={styles.dialog} aria-label={playing.title} onClose={() => setPlaying(null)}
           onClick={(e) => { if (e.target === e.currentTarget) close() }}>
           <div className={styles.player}>
-            {/* 유튜브는 어느 사이트에서 재생하는지 알 수 없으면 재생을 막으므로 referrerPolicy가 필요합니다. */}
-            <iframe
-              src={playing.embed} title={playing.title} className={playing.platform === 'instagram' ? styles.instagram : undefined}
-              allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen
-              referrerPolicy="strict-origin-when-cross-origin"
-            />
+            <ShortPlayer link={playing} title={playing.title} />
             <div className={styles.actions}>
               <a href={playing.url} target="_blank" rel="noreferrer">{playing.label}에서 보기 ↗</a>
               <button type="button" onClick={close}>닫기</button>
