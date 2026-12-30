@@ -19,13 +19,15 @@ import { checkPdf, formatFileSize, IMAGE_FOLDER, IMAGE_MAX_MB, IMAGE_TYPES, isAu
 // 홈페이지의 미래살롱(lib/data.js)이 읽는 컬렉션
 const SALON_COLLECTION = 'posts'
 const TYPES = [
-  { id: 'travel', label: '양성길의세계여행', collection: TRAVEL_COLLECTION },
   { id: 'salon', label: '미래살롱', collection: SALON_COLLECTION },
   { id: 'interview', label: '인터뷰', collection: 'interview_posts' },
   { id: 'library', label: '자료실', collection: LIBRARY_COLLECTION },
+  { id: 'travel', label: '양성길의세계여행', collection: TRAVEL_COLLECTION },
 ]
 // 쇼츠는 제목과 영상 주소만 받으므로 아래 글 양식 대신 전용 화면(ShortsAdmin)을 씁니다.
 const SHORTS_TAB = { id: 'shorts', label: '쇼츠 모음' }
+// 자주 쓰는 미래살롱이 맨 앞, 세계여행이 맨 뒤입니다.
+const FORM_TABS = [...TYPES.slice(0, -1), SHORTS_TAB, TYPES.at(-1)]
 const EMPTY_FORM = {
   title: '', body: '', content: '', naver_url: '', summary: '', category: '', thumbnail: '',
   published_at: '', display_order: 100, is_featured: false, status: 'published',
@@ -120,14 +122,14 @@ export default function AdminPage() {
   // 누르는 순간 바로 창을 열어야 Safari가 팝업을 막지 않으므로, 로그인 코드를 미리 불러 둡니다.
   const [authSdk, setAuthSdk] = useState(null)
   const [loginError, setLoginError] = useState('')
-  const [type, setType] = useState('travel')
+  const [type, setType] = useState('salon')
   const [form, setForm] = useState({ ...EMPTY_FORM, published_at: todayStr() })
   const [posts, setPosts] = useState([])
   const [salonPosts, setSalonPosts] = useState([])
   const [interviewPosts, setInterviewPosts] = useState([])
   const [libraryPosts, setLibraryPosts] = useState([])
   const [shortsDraft, setShortsDraft] = useState(null)
-  const [listTab, setListTab] = useState('travel')
+  const [listTab, setListTab] = useState('salon')
   const [editingId, setEditingId] = useState(null)
   const [msg, setMsg] = useState('')
   const [busy, setBusy] = useState(false)
@@ -489,7 +491,7 @@ export default function AdminPage() {
         </p>
 
         <div className="tabs" role="tablist" aria-label="글 종류">
-          {[...TYPES, SHORTS_TAB].map((t) => (
+          {FORM_TABS.map((t) => (
             <button key={t.id} type="button" role="tab" aria-selected={type === t.id}
               className={type === t.id ? 'tab is-active' : 'tab'} onClick={() => chooseType(t.id)}>{t.label}</button>
           ))}
